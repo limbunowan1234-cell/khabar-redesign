@@ -3,6 +3,7 @@ import HomeClient from './HomeClient';
 import OrgJsonLd from '@/components/OrgJsonLd';
 import { truncateChars } from '@/lib/textPreview';
 import type { BulletinVideo } from '@/components/GorkhaTVSection';
+import { STATIONS, toStationStory, type StationData } from '@/lib/stations';
 
 const SITE = 'https://khabardarjeeling.in';
 // Week 6 of the Cloudflare migration (see cloudflare/README.md).
@@ -67,8 +68,25 @@ async function fetchBulletinVideos(): Promise<BulletinVideo[]> {
   }
 }
 
+// The home page "line" shows each area's own latest stories, including quiet areas that
+// would never appear in the newest-30 list.
+async function fetchStationData(): Promise<StationData> {
+  const entries = await Promise.all(STATIONS.map(async (s) => {
+    try {
+      const res = await fetch(WORKER_URL + '/articles?district=' + encodeURIComponent(s.name) + '&limit=4', { next: { revalidate: 300 } });
+      if (!res.ok) return [s.name, { total: 0, stories: [] }] as const;
+      const data = await res.json();
+      const docs = data.documents || [];
+      return [s.name, { total: data.total || docs.length, stories: docs.map(toStationStory) }] as const;
+    } catch {
+      return [s.name, { total: 0, stories: [] }] as const;
+    }
+  }));
+  return Object.fromEntries(entries);
+}
+
 export default async function Page() {
-  const [articles, bulletinVideos] = await Promise.all([fetchLatestArticles(), fetchBulletinVideos()]);
+  const [articles, bulletinVideos, stationData] = await Promise.all([fetchLatestArticles(), fetchBulletinVideos(), fetchStationData()]);
 
   const itemListJsonLd = articles.length > 0 ? {
     '@context': 'https://schema.org',
@@ -106,7 +124,7 @@ export default async function Page() {
         </ul>
       </div>
 
-      <HomeClient initialArticles={articles} initialIsMobile={true} bulletinVideos={bulletinVideos} />
+      <HomeClient initialArticles={articles} initialIsMobile={true} bulletinVideos={bulletinVideos} stationData={stationData} />
     </>
   );
 }

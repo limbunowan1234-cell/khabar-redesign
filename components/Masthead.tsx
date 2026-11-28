@@ -103,7 +103,7 @@ export default function Masthead({ isMobile, isDarkMode, onToggleDark, searchQue
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/assets/logo.png" alt="" className={styles.logo} onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
             <span className={styles.brandText}>
-              <span className={styles.wordmark}>Khabar Darjeeling</span>
+              <span className={styles.wordmark}>Khabar <span className={styles.wordmarkAccent}>Darjeeling</span></span>
               <span className={styles.tagline}>Hamro Khabar, Hami Lekhaw</span>
             </span>
           </Link>

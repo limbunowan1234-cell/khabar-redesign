@@ -2,11 +2,13 @@ import type { Metadata, Viewport } from 'next';
 import AuthProvider from '@/components/AuthProvider';
 import ThirdPartyScripts from '@/components/ThirdPartyScripts';
 import './tokens.css';
-import { Noto_Serif, Noto_Serif_Devanagari, Inter, Noto_Sans_Devanagari } from 'next/font/google';
+import { Noto_Serif, Noto_Serif_Devanagari, Inter, Noto_Sans_Devanagari, Zilla_Slab, IBM_Plex_Mono } from 'next/font/google';
 
 const notoSerif = Noto_Serif({ subsets: ['latin'], variable: '--font-noto-serif', display: 'swap' });
 const notoSerifDev = Noto_Serif_Devanagari({ subsets: ['devanagari'], weight: ['400', '600', '700'], variable: '--font-noto-serif-dev', display: 'swap' });
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
+const zillaSlab = Zilla_Slab({ subsets: ['latin'], weight: ['600', '700'], variable: '--font-slab', display: 'swap' });
+const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['500', '600'], variable: '--font-mono', display: 'swap' });
 const notoSansDev = Noto_Sans_Devanagari({ subsets: ['devanagari'], weight: ['400', '500', '700'], variable: '--font-noto-sans-dev', display: 'swap' });
 
 const SITE = 'https://khabardarjeeling.in';
@@ -44,7 +46,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={notoSerif.variable + " " + notoSerifDev.variable + " " + inter.variable + " " + notoSansDev.variable}>
+    <html lang="en" className={notoSerif.variable + " " + notoSerifDev.variable + " " + inter.variable + " " + notoSansDev.variable + " " + zillaSlab.variable + " " + plexMono.variable}>
 
       <head>
         <script

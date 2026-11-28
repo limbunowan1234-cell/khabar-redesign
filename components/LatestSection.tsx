@@ -28,9 +28,10 @@ function toStory(a: any) {
   };
 }
 
-export default function LatestSection({ articles }: { articles: any[] }) {
+// `exclude` holds stories already shown higher up the page (the home page departure board).
+export default function LatestSection({ articles, exclude = [] }: { articles: any[]; exclude?: string[] }) {
   const { main, side } = selectHeroPool(articles);
-  const excludeIds = new Set<string>([main?.$id, ...side.map((s: any) => s.$id)].filter(Boolean));
+  const excludeIds = new Set<string>([main?.$id, ...side.map((s: any) => s.$id), ...exclude].filter(Boolean));
   const latest = selectLatestRoundRobin(articles, excludeIds, 10);
 
   if (latest.length === 0) return null;

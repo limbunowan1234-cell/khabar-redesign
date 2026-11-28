@@ -52,11 +52,9 @@ export default function WeatherStrip({ isDarkMode, defaultCity }: { isDarkMode?:
           gap: '10px',
           padding: '10px 16px',
           backgroundColor: isDarkMode ? '#1e1e1e' : '#ffffff',
-          border: '1px solid ' + (isDarkMode ? '#2a2a2a' : '#eee'),
-          borderLeft: '3px solid #c41e3a',
-          borderRadius: '10px',
+          border: '2px solid var(--ink)',
+          borderRadius: '8px',
           cursor: 'pointer',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
           fontFamily: 'inherit',
           transition: 'box-shadow 0.2s'
         }}
@@ -65,7 +63,7 @@ export default function WeatherStrip({ isDarkMode, defaultCity }: { isDarkMode?:
           <span style={{ fontSize: '15px' }}>{icon}</span>
           {city.name} Weather & Alerts
           {temp !== null && (
-            <span style={{ fontSize: '12px', fontWeight: 800, color: '#c41e3a', backgroundColor: isDarkMode ? '#2a1518' : '#fdf0f2', padding: '2px 8px', borderRadius: '10px' }}>{temp}&deg;C</span>
+            <span style={{ fontSize: '12px', fontWeight: 800, color: '#14161a', backgroundColor: '#f2c014', padding: '2px 8px', borderRadius: '4px' }}>{temp}&deg;C</span>
           )}
         </span>
         <span style={{ fontSize: '10px', color: isDarkMode ? '#888' : '#999', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.25s', display: 'inline-block' }}>{'\u25BC'}</span>

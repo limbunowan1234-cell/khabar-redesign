@@ -18,17 +18,21 @@ import Masthead from '@/components/Masthead';
 import MarketsStrip from '@/components/MarketsStrip';
 import TodayCard from '@/components/TodayCard';
 import PostStoryPromo from '@/components/PostStoryPromo';
-import MagazineHero from '@/components/MagazineHero';
+import { TrainHero, StationLine, DepartureBoard, SleeperStripe } from '@/components/TrainLine';
+import { selectHeroPool } from '@/lib/homepageSelection';
+import type { StationData } from '@/lib/stations';
 import AdSlot from '@/components/AdSlot';
 import { AD_PLACEMENTS } from '@/lib/adConfig';
 import WeatherAirWidget from '@/components/WeatherAirWidget';
 import GenreColumns from '@/components/GenreColumns';
 import BhasaDiwasWidget from '@/components/BhasaDiwasWidget';
 import LatestSection from '@/components/LatestSection';
-import DistrictSection from '@/components/DistrictSection';
 import GorkhaTVSection, { type BulletinVideo } from '@/components/GorkhaTVSection';
 import HillsInFrameWidget from '@/components/HillsInFrameWidget';
 import SidebarTabs from '@/components/SidebarTabs';
+import side from '@/components/LineSidebar.module.css';
+import bar from '@/components/BottomBar.module.css';
+import BarIcon from '@/components/BarIcon';
 import { truncateWords } from '@/lib/textPreview';
 
 const ENDPOINT = 'https://api.khabardarjeeling.in/v1';
@@ -503,45 +507,41 @@ function MobileCard({ article, isDarkMode, index }: any) {
   }
 }
 
-function TopTen({ articles, isDarkMode }: any) {
+function TopTen({ articles }: any) {
   const top = getTopArticles(articles);
+  if (top.length === 0) return <p className={side.none}>No articles yet</p>;
   return (
-    <div style={{ borderTop: '3px solid var(--rule-strong)', paddingTop: '10px', marginBottom: '24px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-        <h3 style={{ fontFamily: 'var(--font-sans)', fontSize: '13px', fontWeight: '800', color: isDarkMode ? '#fff' : '#1a1a1a', textTransform: 'uppercase', letterSpacing: '1.2px', margin: 0 }}>Top 10 This Month</h3>
-      </div>
-      {top.length === 0 ? (
-        <p style={{ fontSize: '13px', color: isDarkMode ? '#666' : '#aaa', textAlign: 'center', padding: '10px' }}>No articles yet</p>
-      ) : (
-        top.map((a, i) => (
-          <Link key={a.$id} href={'/article/' + a.$id} style={{ textDecoration: 'none', color: 'inherit' }}>
-            <div style={{ display: 'flex', gap: '8px', padding: '7px 0', borderBottom: i < top.length - 1 ? '1px solid ' + (isDarkMode ? '#2a2a2a' : '#f5f5f5') : 'none', alignItems: 'flex-start', cursor: 'pointer' }} onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.7'; }} onMouseLeave={(e) => { e.currentTarget.style.opacity = '1'; }}>
-              <span style={{ width: '22px', color: i < 3 ? '#c41e3a' : isDarkMode ? '#888' : '#aaa', fontFamily: 'var(--font-serif)', fontSize: '20px', fontWeight: '800', lineHeight: 1, flexShrink: 0, textAlign: 'center' }}>{i + 1}</span>
-              <span style={{ fontSize: '12px', fontWeight: '600', color: isDarkMode ? '#ddd' : '#1a1a1a', lineHeight: '1.4' }}>{a.title}</span>
-            </div>
+    <ol className={side.stops} aria-label="Top 10 this month">
+      {top.map((a, i) => (
+        <li key={a.$id}>
+          <Link href={'/article/' + a.$id}>
+            <span className={`${side.num} ${i < 3 ? side.numTop : ''}`}>{i + 1}</span>
+            <span className={side.title}>{a.title}</span>
           </Link>
-        ))
-      )}
-    </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
 // NEW: BREAKING NEWS SIDEBAR WIDGET
-function BreakingNewsSidebar({ articles, isDarkMode }: any) {
+function BreakingNewsSidebar({ articles }: any) {
   const breaking = articles.filter((a: any) => a.isBreaking).slice(0, 3);
-  if (breaking.length === 0) return null;
+  if (breaking.length === 0) return <p className={side.none}>No breaking news right now</p>;
   return (
-    <div style={{ borderTop: '3px solid #c41e3a', paddingTop: '10px', marginBottom: '24px' }}>
-      <h3 style={{ fontFamily: 'var(--font-sans)', fontSize: '13px', fontWeight: '800', color: '#c41e3a', textTransform: 'uppercase', letterSpacing: '1.2px', margin: '0 0 12px' }}>Breaking News</h3>
-      {breaking.map((a: any, i: number) => (
-        <Link key={a.$id} href={'/article/' + a.$id} style={{ textDecoration: 'none', color: 'inherit' }}>
-          <div style={{ paddingBottom: '10px', marginBottom: i < breaking.length - 1 ? '10px' : 0, borderBottom: i < breaking.length - 1 ? '1px solid ' + (isDarkMode ? '#2a2a2a' : '#f5f5f5') : 'none' }}>
-            <h4 style={{ fontSize: '13px', fontWeight: '700', color: isDarkMode ? '#ddd' : '#1a1a1a', margin: '0 0 4px', lineHeight: '1.3' }}>{a.title}</h4>
-            <div style={{ fontSize: '11px', color: isDarkMode ? '#777' : '#999' }}>{fmtDate(a.$createdAt)}</div>
-          </div>
-        </Link>
+    <ol className={side.stops} aria-label="Breaking news">
+      {breaking.map((a: any) => (
+        <li key={a.$id}>
+          <Link href={'/article/' + a.$id}>
+            <span className={`${side.num} ${side.numTop}`} aria-hidden="true">!</span>
+            <span>
+              <span className={side.title}>{a.title}</span>
+              <span className={side.meta}>{fmtDate(a.$createdAt)}</span>
+            </span>
+          </Link>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }
 
@@ -574,7 +574,7 @@ function NavDropdownItem({ href, onClick, isDarkMode, danger, children }: { href
   return <div onClick={onClick} style={itemStyle}>{children}</div>;
 }
 
-export default function HomeClient({ initialArticles = [], initialIsMobile = false, bulletinVideos = [] }: { initialArticles?: any[]; initialIsMobile?: boolean; bulletinVideos?: BulletinVideo[] }) {
+export default function HomeClient({ initialArticles = [], initialIsMobile = false, bulletinVideos = [], stationData = {} }: { initialArticles?: any[]; initialIsMobile?: boolean; bulletinVideos?: BulletinVideo[]; stationData?: StationData }) {
   const { initAuth, user, logOut } = useAuthStore();
   const [articles, setArticles] = useState<any[]>(initialArticles);
   const [totalSiteArticles, setTotalSiteArticles] = useState(0);
@@ -671,6 +671,16 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
   }, [searchQuery, selectedCategory, selectedDistrict, articles]);
 
   const featuredArticle = articles.find(a => a.isFeatured) || articles[0];
+
+  // Front page ("All", no search): lead + two side picks, then the newest stories as arrivals.
+  const isFront = !searchQuery && selectedCategory === 'All';
+  const { main: leadStory, side: leadSide } = selectHeroPool(articles);
+  const leadIds = new Set<string>([leadStory, ...leadSide].filter(Boolean).map((a: any) => a.$id));
+  const arrivals = articles
+    .filter((a) => !leadIds.has(a.$id))
+    .sort((a, b) => String(b.publishedAt || b.$createdAt || '').localeCompare(String(a.publishedAt || a.$createdAt || '')))
+    .slice(0, 8);
+  const shownAbove: string[] = arrivals.map((a) => a.$id);
   const trendingArticles = [...articles].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
   const gridArticles = filtered;
   const isAdmin = (user as any)?.labels?.includes('admin') || user?.email === 'nowanad@gmail.com';
@@ -881,6 +891,7 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
       <GenreNav selectedGenre={selectedCategory} onSelectGenre={setSelectedCategory} selectedDistrict={selectedDistrict} onSelectDistrict={setSelectedDistrict} isDarkMode={isDarkMode} />
 
       <NewsTicker articles={articles} />
+      {isFront && <TrainHero main={leadStory} side={leadSide} />}
 
       <MarketsStrip isDarkMode={isDarkMode} />
       <AppUpdateBanner isMobile={isMobile} />
@@ -906,25 +917,25 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
         </div>
       )}
 
+      {isFront && <StationLine data={stationData} defaultStation={userDistrict} />}
+
       {isMobile ? (
         <div style={{ padding: '4px 16px 16px' }}>
-          {/* HERO SECTION ON MOBILE */}
-            {!searchQuery && selectedCategory === 'All' && <MagazineHero articles={articles} isDarkMode={isDarkMode} />}
+            {!searchQuery && selectedCategory === 'All' && <DepartureBoard articles={arrivals} />}
             {!searchQuery && selectedCategory === 'All' && <WeatherAirWidget isDarkMode={isDarkMode} />}
             {!searchQuery && selectedCategory === 'All' && <AdSlot placement={AD_PLACEMENTS.homepageHeroBanner} />}
-            {!searchQuery && selectedCategory === 'All' && <LatestSection articles={articles} />}
+            {!searchQuery && selectedCategory === 'All' && <LatestSection articles={articles} exclude={shownAbove} />}
             {/* Mobile has no sidebar, so this is its only AdBanner slot on the
                 default "All" view -- desktop gets its unconditional one in
                 the <aside> further down. Placed after LatestSection so it
                 reads as a natural break in the scroll, not stacked right
                 under the hero's own AdSlot banner. */}
             {!searchQuery && selectedCategory === 'All' && <AdBanner isDarkMode={isDarkMode} />}
-            {!searchQuery && selectedCategory === 'All' && <DistrictSection articles={articles} defaultDistrict={userDistrict} />}
             {!searchQuery && selectedCategory === 'All' && <GorkhaTVSection videos={bulletinVideos} />}
             {!searchQuery && selectedCategory === 'All' && <BhasaDiwasWidget />}
             {!searchQuery && selectedCategory === 'All' && <HillsInFrameWidget />}
             {!searchQuery && selectedCategory === 'All' && <GenreColumns articles={articles} isDarkMode={isDarkMode} onSelectGenre={setSelectedCategory} />}
-          {!searchQuery && selectedCategory === 'All' && <div style={{ marginBottom: '16px' }}><TopTen articles={articles} isDarkMode={isDarkMode} /></div>}
+          {!searchQuery && selectedCategory === 'All' && <div className={side.panel}><h3 className={side.headBlue}>Top 10 this month</h3><div className={side.body}><TopTen articles={articles} isDarkMode={isDarkMode} /></div></div>}
           {(selectedCategory !== 'All' || searchQuery) && (
             <>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
@@ -942,12 +953,10 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
       ) : (
         <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 16px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: '0', minWidth: 0 }}>
           <main style={{ minWidth: 0, paddingRight: '28px' }}>
-            {/* HERO SECTION WITH 3 FEATURED ARTICLES */}
-            {!searchQuery && selectedCategory === 'All' && <MagazineHero articles={articles} isDarkMode={isDarkMode} />}
+            {!searchQuery && selectedCategory === 'All' && <DepartureBoard articles={arrivals} />}
             {!searchQuery && selectedCategory === 'All' && <WeatherAirWidget isDarkMode={isDarkMode} />}
             {!searchQuery && selectedCategory === 'All' && <AdSlot placement={AD_PLACEMENTS.homepageHeroBanner} />}
-            {!searchQuery && selectedCategory === 'All' && <LatestSection articles={articles} />}
-            {!searchQuery && selectedCategory === 'All' && <DistrictSection articles={articles} defaultDistrict={userDistrict} />}
+            {!searchQuery && selectedCategory === 'All' && <LatestSection articles={articles} exclude={shownAbove} />}
             {!searchQuery && selectedCategory === 'All' && <GorkhaTVSection videos={bulletinVideos} />}
             {!searchQuery && selectedCategory === 'All' && <BhasaDiwasWidget />}
             {!searchQuery && selectedCategory === 'All' && <HillsInFrameWidget />}
@@ -981,31 +990,35 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
               <AdSlot placement={AD_PLACEMENTS.homepageSidebar} />
             <div style={{ marginTop: '16px' }}><AdBanner isDarkMode={isDarkMode} /></div>
             <SidebarTabs articles={articles} isDarkMode={isDarkMode} topTen={<TopTen articles={articles} isDarkMode={isDarkMode} />} breaking={<BreakingNewsSidebar articles={articles} isDarkMode={isDarkMode} />} />
-            <a href={APK_URL} target="_blank" rel="noopener noreferrer" onClick={() => { trackApkDownload(); }} style={{ textDecoration: 'none' }}>
-              <div style={{ backgroundColor: isDarkMode ? '#1e1e1e' : 'white', border: '1px solid var(--rule)', borderRadius: '2px', padding: '14px', display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px', marginTop: '16px' }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: '800', fontSize: '13px', color: isDarkMode ? '#fff' : '#1a1a1a' }}>{isTesterPeriod() ? 'Test the new app' : 'Download the app'}</div>
-                  <div style={{ fontSize: '11px', color: isDarkMode ? '#aaa' : '#888' }}>{isTesterPeriod() ? 'Join khabartester@googlegroups.com' : 'Free on Google Play'}</div>
-                </div>
-                <span style={{ backgroundColor: '#c41e3a', color: 'white', padding: '7px 14px', borderRadius: '2px', fontSize: '11px', fontWeight: '800', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Get</span>
-              </div>
-            </a>
-            <div style={{ borderTop: '3px solid var(--rule-strong)', paddingTop: '10px', marginBottom: '24px' }}>
-              <h3 style={{ fontFamily: 'var(--font-sans)', fontSize: '13px', fontWeight: '800', color: isDarkMode ? '#fff' : '#1a1a1a', textTransform: 'uppercase', letterSpacing: '1.2px', margin: '0 0 6px' }}>Quick Links</h3>
-              {[{ label: 'Post a Story', href: '/post', color: '#c41e3a' }, { label: 'My Bookmarks', href: '/bookmarks', color: '#0F4C5C' }, { label: 'My Profile', href: '/profile', color: '#7b1fa2' }].map(item => (
-                <a key={item.href} href={item.href} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '11px 0', borderBottom: '1px solid var(--rule)', textDecoration: 'none' }}>
-                  <span style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? '#ddd' : '#1a1a1a' }}>{item.label}</span>
-                  <span style={{ color: '#c41e3a', fontWeight: '700', fontSize: '14px' }}>&rarr;</span>
-                </a>
-              ))}
+            <div className={side.panel}>
+              <a href={APK_URL} target="_blank" rel="noopener noreferrer" onClick={() => { trackApkDownload(); }} className={side.app}>
+                <span>
+                  <strong>{isTesterPeriod() ? 'Test the new app' : 'Download the app'}</strong>
+                  <small>{isTesterPeriod() ? 'Join khabartester@googlegroups.com' : 'Free on Google Play'}</small>
+                </span>
+                <em>Get</em>
+              </a>
             </div>
-            <div style={{ borderTop: '3px solid var(--rule-strong)', paddingTop: '10px', marginBottom: '24px' }}>
-              <h3 style={{ fontFamily: 'var(--font-sans)', fontSize: '13px', fontWeight: '800', color: isDarkMode ? '#fff' : '#1a1a1a', textTransform: 'uppercase', letterSpacing: '1.2px', margin: '0 0 10px' }}>About</h3>
-              <p style={{ fontSize: '13px', color: isDarkMode ? '#aaa' : '#666', lineHeight: '1.6', margin: '0 0 12px' }}>The Digital Home of Darjeeling - bringing you the latest news from the hills, tea gardens, and Gorkha community.</p>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                {['Darjeeling', 'Kalimpong', 'GTA', 'Tea Gardens', 'Politics'].map(tag => (
-                  <span key={tag} onClick={() => setSelectedCategory(tag)} style={{ padding: '4px 10px', border: '1px solid var(--rule)', color: isDarkMode ? '#ddd' : '#555', borderRadius: '2px', fontSize: '11px', fontWeight: '600', cursor: 'pointer' }}>{tag}</span>
+            <div className={side.panel}>
+              <h3 className={side.headBlue}>Quick links</h3>
+              <div className={`${side.body} ${side.links}`}>
+                {[{ label: 'Post a Story', href: '/post' }, { label: 'My Bookmarks', href: '/bookmarks' }, { label: 'My Profile', href: '/profile' }].map(item => (
+                  <a key={item.href} href={item.href}>
+                    <span>{item.label}</span>
+                    <span aria-hidden="true">&rarr;</span>
+                  </a>
                 ))}
+              </div>
+            </div>
+            <div className={side.panel}>
+              <h3 className={side.head}>About</h3>
+              <div className={side.body}>
+                <p className={side.about}>The Digital Home of Darjeeling - bringing you the latest news from the hills, tea gardens, and Gorkha community.</p>
+                <div className={side.chips}>
+                  {['Darjeeling', 'Kalimpong', 'GTA', 'Tea Gardens', 'Politics'].map(tag => (
+                    <button key={tag} type="button" onClick={() => setSelectedCategory(tag)}>{tag}</button>
+                  ))}
+                </div>
               </div>
             </div>
           </aside>
@@ -1013,26 +1026,27 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
       )}
 
             {isMobile && (
-        <nav style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: isDarkMode ? '#1e1e1e' : 'white', borderTop: '1px solid ' + (isDarkMode ? '#333' : '#eee'), display: 'flex', zIndex: '200', boxShadow: '0 -2px 10px rgba(0,0,0,0.1)' }}>
+        <nav className={bar.bar} aria-label="Quick actions">
+          <div className={bar.track} aria-hidden="true" />
+          <div className={bar.items}>
           {[
-            { id: 'home', href: '/', icon: '🏠', label: 'Home' },
-            { id: 'search', href: '#', icon: '🔍', label: 'Search' },
-            { id: 'post', href: '/post', icon: '✍️', label: 'Post' },
-              { id: 'creators', href: '#', icon: '\u2605', label: 'Top' },
-            { id: 'profile', href: user ? '/profile' : '/auth', icon: '👤', label: user ? 'Profile' : 'Login' },
-            ...(isAdmin ? [{ id: 'admin', href: '/admin', icon: '⚙️', label: 'Admin' }] : []),
-            ...(isReporter ? [{ id: 'reporter', href: '/reporter', icon: '📰', label: 'Reporter' }] : []),
-            ...(isPhotographer ? [{ id: 'photographer', href: '/hills-in-frame/post', icon: '📷', label: 'Photographer' }] : []),
+            { id: 'home', href: '/', label: 'Home' },
+            { id: 'search', href: '#', label: 'Search' },
+            { id: 'post', href: '/post', label: 'Post' },
+              { id: 'creators', href: '#', label: 'Top' },
+            { id: 'profile', href: user ? '/profile' : '/auth', label: user ? 'Profile' : 'Login' },
+            ...(isAdmin ? [{ id: 'admin', href: '/admin', label: 'Admin' }] : []),
+            ...(isReporter ? [{ id: 'reporter', href: '/reporter', label: 'Reporter' }] : []),
+            ...(isPhotographer ? [{ id: 'photographer', href: '/hills-in-frame/post', label: 'Photographer' }] : []),
           ].map((item) => (
-            <Link key={item.id} href={item.href} style={{ flex: 1, textDecoration: 'none' }}>
-              <div onClick={(e) => { if (item.id === 'creators') { e.preventDefault(); setShowTopCreators(true); return; } setActiveNav(item.id); if (item.id === 'search') { window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => { const el = document.getElementById('mobile-search'); if (el) el.focus(); }, 300); } }} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '8px 4px', cursor: 'pointer' }}>
-                <div style={{ width: '28px', height: '28px', borderRadius: '8px', backgroundColor: activeNav === item.id ? '#c41e3a' : isDarkMode ? '#2a2a2a' : '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '2px' }}>
-                  <span style={{ fontSize: '16px' }}>{item.icon}</span>
-                </div>
-                <span style={{ fontSize: '10px', fontWeight: '600', color: activeNav === item.id ? '#c41e3a' : isDarkMode ? '#888' : '#999' }}>{item.label}</span>
+            <Link key={item.id} href={item.href} className={bar.item}>
+              <div onClick={(e) => { if (item.id === 'creators') { e.preventDefault(); setShowTopCreators(true); return; } setActiveNav(item.id); if (item.id === 'search') { window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => { const el = document.getElementById('mobile-search'); if (el) el.focus(); }, 300); } }} className={`${bar.stop} ${item.id === 'post' ? bar.post : ''} ${activeNav === item.id ? bar.on : ''}`}>
+                <BarIcon name={item.id} />
+                <span>{item.label}</span>
               </div>
             </Link>
           ))}
+          </div>
         </nav>
       )}
 
@@ -1046,6 +1060,7 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
           </div>
         )}
 
+        <SleeperStripe />
         <SiteFooter isDarkMode={isDarkMode} />
 
       {!isMobile && (

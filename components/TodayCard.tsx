@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import side from './LineSidebar.module.css';
 import type { TodayPayload } from '@/lib/patro/today';
 import {
   BS_MONTHS, GREG_MONTHS, LUNAR_MONTHS, NAKSHATRA, WEEKDAYS, clock, festivalName, num, pick, tithiName, type Lang,
@@ -30,7 +31,7 @@ export default function TodayCard({ compact = false }: { compact?: boolean }) {
 
   if (compact) {
     return (
-      <Link href="/calendar" style={{ display: 'block', minHeight: 40, padding: '10px 16px', borderBottom: '1px solid var(--rule)', background: 'var(--color-bg)', color: 'var(--color-text)', textDecoration: 'none', fontSize: '13px', lineHeight: 1.4 }}>
+      <Link href="/calendar" style={{ display: 'block', minHeight: 40, padding: '10px 16px', borderBottom: '1px solid var(--rule)', borderLeft: '6px solid #f2c014', background: 'var(--color-bg)', color: 'var(--color-text)', textDecoration: 'none', fontSize: '13px', lineHeight: 1.4 }}>
         {loading ? <span style={{ color: 'var(--color-text-muted)' }}>{L('Today in Darjeeling…', 'आजको मिति…')}</span> : (() => {
           const d = data!;
           const next = d.events[0] ? festivalName(d.events[0], lang) : d.upcoming[0] ? `${festivalName(d.upcoming[0].id, lang)} ${L(d.upcoming[0].inDays === 1 ? 'tomorrow' : `in ${d.upcoming[0].inDays} days`, d.upcoming[0].inDays === 1 ? 'भोलि' : `${num(d.upcoming[0].inDays, lang)} दिनमा`)}` : '';
@@ -47,16 +48,16 @@ export default function TodayCard({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <section aria-label={L('Today in Darjeeling', 'आज दार्जिलिङमा')} style={{ border: '1px solid var(--rule)', borderTop: '3px solid var(--rule-strong)', background: 'var(--color-bg)', marginBottom: '16px', minHeight: 190 }}>
-      <div style={{ padding: '12px 14px 10px' }}>
-        <p style={{ margin: 0, fontSize: '11px', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-primary)' }}>{L('Today in Darjeeling', 'आज दार्जिलिङमा')}</p>
+    <section aria-label={L('Today in Darjeeling', 'आज दार्जिलिङमा')} className={side.panel} style={{ minHeight: 190 }}>
+      <p className={side.head}>{L('Today in Darjeeling', 'आज दार्जिलिङमा')}</p>
+      <div style={{ padding: '10px 14px 12px' }}>
         {loading ? <p style={{ margin: '14px 0 0', fontSize: '13px', color: 'var(--color-text-muted)' }}>{L('Loading…', 'लोड हुँदैछ…')}</p> : (() => {
           const d = data!;
           const gDay = Number(d.date.slice(8)), gMonth = Number(d.date.slice(5, 7)) - 1;
           const lm = d.tithi[0] >= 15 ? (d.lm + 1) % 12 : d.lm;
           return (
             <>
-              <h2 style={{ margin: '6px 0 0', fontFamily: 'var(--font-serif)', fontSize: '22px', lineHeight: 1.2, color: 'var(--ink)' }}>
+              <h2 style={{ margin: '6px 0 0', fontFamily: 'var(--font-slab), var(--font-noto-serif-dev), serif', fontSize: '22px', lineHeight: 1.2, color: 'var(--ink)' }}>
                 {pick(WEEKDAYS[d.wd], lang)}, {num(gDay, lang)} {pick(GREG_MONTHS[gMonth], lang)}
               </h2>
               <p style={{ margin: '2px 0 0', fontSize: '13.5px', color: 'var(--color-text-muted)' }}>
@@ -87,7 +88,7 @@ export default function TodayCard({ compact = false }: { compact?: boolean }) {
           );
         })()}
       </div>
-      <Link href="/calendar" style={{ display: 'block', padding: '9px 14px', borderTop: '1px solid var(--rule)', background: 'var(--panel-bg)', color: 'var(--color-primary)', fontSize: '12.5px', fontWeight: 700, textDecoration: 'none' }}>
+      <Link href="/calendar" className={side.foot}>
         {L('Full calendar, festivals and date converter →', 'पूरा पात्रो, चाडपर्व र मिति रूपान्तरण →')}
       </Link>
     </section>

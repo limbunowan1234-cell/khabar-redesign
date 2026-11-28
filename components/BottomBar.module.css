@@ -1,0 +1,18 @@
+/* Phone bottom bar in the Toy Train theme: a strip of track on top, the current item
+   shown as a yellow station board, "Post" in signal red. */
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 200; background: var(--color-bg); box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.14); padding-bottom: env(safe-area-inset-bottom, 0); }
+.track {
+  height: 8px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 1px / 100% 2px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 5px / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, #7b8494 0 3px, transparent 3px 14px);
+}
+.items { display: flex; gap: 4px; padding: 4px 6px 6px; }
+.item { flex: 1; min-width: 0; text-decoration: none; color: var(--ink) !important; -webkit-tap-highlight-color: transparent; }
+.stop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; border: 2px solid transparent; border-radius: 7px; cursor: pointer; }
+.stop svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.stop span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-slab), Georgia, serif; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.post { background: #b3261e; color: #fff; }
+.on { background: #f2c014; border-color: #14161a; color: #14161a; }
+.item:focus-visible .stop { outline: 3px solid #b3261e; outline-offset: 1px; }

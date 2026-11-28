@@ -1,0 +1,47 @@
+/* Home sidebar in the Toy Train theme: signboard panels, and ranked lists drawn as
+   stops on a vertical line. Colours follow --ink/--rule so dark mode just works. */
+.panel { border: 2px solid var(--ink); border-radius: 8px; background: var(--color-bg); overflow: hidden; margin-bottom: 18px; }
+.head, .headBlue, .headRed {
+  margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 14px;
+  font-family: var(--font-slab), Georgia, serif; font-size: 14px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase;
+}
+.head { background: #f2c014; color: #14161a; border-bottom: 2px solid var(--ink); }
+.headBlue { background: #123a73; color: #fff; border-bottom: 3px solid #f2c014; }
+.headRed { background: #b3261e; color: #fff; }
+.body { padding: 12px 14px; }
+.foot { display: block; padding: 10px 14px; border-top: 2px solid var(--ink); background: var(--panel-bg); color: var(--color-primary) !important; font-size: 12.5px; font-weight: 700; text-decoration: none; }
+.foot:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* tabs: three station boards */
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px 10px 0; }
+.tab { min-height: 34px; cursor: pointer; border: 2px solid var(--rule); border-radius: 5px; background: transparent; color: var(--ink); font-family: var(--font-slab), Georgia, serif; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.tab:hover { background: #fdf3cf; color: #14161a; }
+.tabOn, .tabOn:hover { background: #f2c014; border-color: #14161a; color: #14161a; }
+.tab:focus-visible { outline: 3px solid #b3261e; outline-offset: 1px; }
+
+/* ranked list as a line with numbered stops */
+.stops { list-style: none; margin: 0; padding: 0; }
+.stops li { position: relative; }
+.stops li:not(:last-child)::before { content: ''; position: absolute; left: 11px; top: 30px; bottom: -6px; width: 2px; background: var(--ink); opacity: 0.35; }
+.stops a { display: flex; gap: 12px; align-items: flex-start; padding: 7px 0; color: var(--ink) !important; text-decoration: none; }
+.stops a:hover .title { text-decoration: underline; text-underline-offset: 3px; }
+.num { flex: none; width: 24px; height: 24px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid var(--ink); border-radius: 50%; background: var(--color-bg); font-family: var(--font-mono), monospace; font-size: 11px; font-weight: 600; }
+.numTop { background: #b3261e; border-color: #b3261e; color: #fff; }
+.title { display: block; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.meta { display: block; margin-top: 3px; font-family: var(--font-mono), monospace; font-size: 11px; color: var(--color-text-muted); }
+.none { margin: 0; padding: 8px 0; font-size: 13px; color: var(--color-text-muted); text-align: center; }
+
+.links a { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; font-size: 13.5px; font-weight: 600; color: var(--ink) !important; text-decoration: none; }
+.links a + a { border-top: 1px solid var(--rule); }
+.links a span:last-child { color: var(--color-primary); font-weight: 800; }
+.links a:hover span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+
+.about { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: var(--color-text-muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { cursor: pointer; padding: 5px 10px; border: 2px solid var(--rule); border-radius: 5px; background: transparent; color: var(--ink); font: 700 11.5px var(--font-sans); }
+.chips button:hover { background: #f2c014; border-color: #14161a; color: #14161a; }
+
+.app { display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-decoration: none; color: var(--ink) !important; }
+.app strong { display: block; font-family: var(--font-slab), Georgia, serif; font-size: 15px; }
+.app small { display: block; font-size: 11.5px; color: var(--color-text-muted); }
+.app em { margin-left: auto; font-style: normal; background: #b3261e; color: #fff; border-radius: 4px; padding: 7px 14px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
