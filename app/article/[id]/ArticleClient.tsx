@@ -6,6 +6,9 @@ import StoryCard from '@/components/StoryCard';
 import PostStoryPromo from '@/components/PostStoryPromo';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import SiteFooter from '@/components/SiteFooter';
+import { stationFor, regionPath } from '@/lib/stations';
+import st from './Article.module.css';
 import { getArticleLikes, toggleArticleLike, getUserBookmarks, toggleBookmark, getCommentLikes, toggleCommentLike, getWorkerAuthToken } from '@/lib/appwrite';
 import { useAuthStore } from '@/lib/authStore';
 import { trackPageView } from '@/lib/analyticsTracker';
@@ -424,6 +427,12 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
   // The same component instance is reused when navigating between articles,
   // so follow the server-rendered list for the new article.
   useEffect(() => { setRelatedArticles(initialRelated); }, [initialRelated]);
+  // The shared colour tokens (--ink, --rule, --color-bg ...) switch on
+  // [data-theme="dark"], so mirror this page's dark-mode toggle onto <html>.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', isDarkMode ? 'dark' : 'light');
+    return () => { document.documentElement.removeAttribute('data-theme'); };
+  }, [isDarkMode]);
 
   useEffect(() => {
     if (!id) return;
@@ -613,132 +622,101 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
   const topLevelComments = comments.filter(c => !c.parentCommentId);
   const getReplies = (commentId: string) => comments.filter(c => c.parentCommentId === commentId);
 
-  const btnStyle = (active: boolean, color: string) => ({
-    display: 'flex', alignItems: 'center', gap: '6px',
-    backgroundColor: active ? color : '#f5f5f5',
-    color: active ? 'white' : '#333',
-    border: 'none', padding: '8px 16px', borderRadius: '20px',
-    cursor: 'pointer', fontWeight: '600' as any, fontSize: '13px',
-    transition: 'all 0.2s'
-  });
+  const station = stationFor(article.locationDistrict || article.location);
+  const genre = article.genre || article.category;
+  const place = article.locationArea ? article.locationArea + ', ' + (article.locationDistrict || article.location || '') : (article.locationDistrict || article.location || '');
+  const title = isTranslated ? translatedTitle : article.title;
+  const deck = isTranslated ? translatedSideHeader : article.sideHeader;
+  const tags = genre ? [...[genre, (article.locationDistrict || article.location), article.locationArea].filter(Boolean), ...extractTags(article.title, genre, (article.locationDistrict || article.location))] : [];
+  const pageUrl = 'https://khabardarjeeling.in/article/' + (article.slug || article.$id || id);
+  const boardDate = (s: string) => { try { return new Date(s).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase(); } catch { return ''; } };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: isDarkMode ? '#121212' : '#f0f2f5' }}>
-      <div style={{ position: 'fixed', top: 0, left: 0, height: '3px', width: readProgress + '%', backgroundColor: '#f5c518', zIndex: 999, transition: 'width 0.1s ease-out' }} />
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-        .act-btn:hover { opacity: 0.85; transform: scale(1.03); }
-        .act-btn { transition: all 0.2s; }
-        .reply-btn { background: none; border: none; cursor: pointer; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 4px; transition: background 0.2s; min-height: 24px; }
-        .del-btn { background: none; border: none; cursor: pointer; font-size: 13px; font-weight: 700; color: #c41e3a; padding: 8px 12px; border-radius: 4px; transition: background 0.2s; min-height: 24px; }
-        .del-btn:hover { background: rgba(196,30,58,0.1); }
-        .reply-btn:hover { background: rgba(0,0,0,0.06); }
-      `}</style>
-
-      {/* HEADER */}
-      <header style={{ backgroundColor: isDarkMode ? '#1e1e1e' : '#c41e3a', color: 'white', padding: '12px 20px', borderBottom: '3px solid #f5c518', position: 'sticky', top: 0, zIndex: 100, boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}>
-        <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Link href="/" style={{ textDecoration: 'none', color: 'white', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <img src="/assets/logo.png" alt="logo" style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', border: '2px solid rgba(255,255,255,0.4)' }} onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-            <span style={{ fontWeight: '800', fontSize: '16px' }}>खबर दार्जिलिङ</span>
+    <div className={st.page}>
+      {/* HEADER with the toy-train reading progress */}
+      <header className={st.top}>
+        <div className={st.topIn}>
+          <Link href="/" className={st.brand}>
+            <img src="/assets/logo.png" alt="" width={36} height={36} />
+            <span><b>Khabar</b> <i>Darjeeling</i></span>
           </Link>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <Link href="/" style={{ textDecoration: 'none' }}>
-              <button style={{ backgroundColor: 'transparent', color: 'white', border: '1px solid rgba(255,255,255,0.4)', padding: '6px 14px', borderRadius: '20px', cursor: 'pointer', fontWeight: '600', fontSize: '13px' }}>Home</button>
-            </Link>
-            <button onClick={() => setIsDarkMode(!isDarkMode)} style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: 'white', border: 'none', width: '34px', height: '34px', borderRadius: '50%', cursor: 'pointer', fontSize: '15px' }}>
-              {isDarkMode ? '☀️' : '🌙'}
-            </button>
+          <div className={st.topActions}>
+            <Link href="/" className={st.homeLink}>Home</Link>
+            <button type="button" className={st.themeBtn} onClick={() => setIsDarkMode(!isDarkMode)} aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}>{isDarkMode ? '☀' : '☾'}</button>
           </div>
+        </div>
+        <div className={st.track} role="progressbar" aria-label="Reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(readProgress)}>
+          <div className={st.trackDone} style={{ width: readProgress + '%' }} />
+          <span className={st.train} style={{ left: `calc(${readProgress}% - ${readProgress / 100 * 30}px)` }} aria-hidden="true">🚂</span>
         </div>
       </header>
 
-      {/* HERO IMAGE */}
-      {imgUrl && (
-        <>
-          {/* maxHeight is a hard defensive ceiling, not the sizing mechanism --
-              aspect-ratio already derives height purely from width (900px max
-              * 3/4 = 675px), independent of the source image's own dimensions.
-              The cap just guarantees that stays true even if some browser/
-              engine fails to honor aspect-ratio for a given image, instead of
-              silently trusting a single CSS property with no fallback. */}
-          <div style={{ position: 'relative', width: '100%', maxWidth: '900px', margin: '0 auto', aspectRatio: '4 / 3', maxHeight: '675px', overflow: 'hidden', backgroundColor: '#1a1a1a' }}>
-            <img src={imgUrl} alt={article.imageCaption || article.title} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', maxHeight: '675px', objectFit: 'cover' }} onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(transparent 50%, rgba(0,0,0,0.7) 100%)' }} />
-            {(article.genre || article.category) && <div style={{ position: 'absolute', top: '16px', left: '16px', backgroundColor: '#c41e3a', color: 'white', padding: '6px 14px', borderRadius: '4px', fontSize: '12px', fontWeight: '700', textTransform: 'uppercase' }}>{article.genre || article.category}</div>}
-            {article.isBreaking && <div style={{ position: 'absolute', top: '16px', right: '16px', backgroundColor: '#f5c518', color: '#1a1a1a', padding: '6px 14px', borderRadius: '4px', fontSize: '12px', fontWeight: '700' }}>&#128308; BREAKING</div>}
-          </div>
-          {article.imageCaption && <p style={{ maxWidth: '900px', margin: '8px auto 0', padding: '0 16px', fontSize: '13px', color: isDarkMode ? '#999' : '#888', fontStyle: 'italic' }}>{article.imageCaption}</p>}
-        </>
-      )}
-
-      {/* NO IMAGE HERO */}
-      {!imgUrl && (
-        <div style={{ background: 'linear-gradient(135deg, #c41e3a 0%, #a01830 100%)', padding: '40px 20px 30px', color: 'white' }}>
-          <div style={{ maxWidth: '900px', margin: '0 auto' }}>
-            {(article.genre || article.category) && <span style={{ display: 'inline-block', backgroundColor: 'rgba(255,255,255,0.2)', color: 'white', padding: '5px 14px', borderRadius: '4px', fontSize: '12px', fontWeight: '700', textTransform: 'uppercase', marginBottom: '16px' }}>{article.genre || article.category}</span>}
-            <h1 style={{ fontSize: 'clamp(24px, 4vw, 40px)', fontWeight: '800', lineHeight: '1.2', margin: 0, color: 'white' }}>{isTranslated ? translatedTitle : article.title}</h1>
-            {article.sideHeader && <p style={{ fontSize: 'clamp(14px, 2vw, 18px)', color: 'rgba(255,255,255,0.9)', margin: '8px 0 0', fontWeight: 500 }}>{isTranslated ? translatedSideHeader : article.sideHeader}</p>}
-          </div>
-        </div>
-      )}
-
-      <div style={{ maxWidth: '900px', margin: '0 auto', padding: '0 16px', animation: 'fadeIn 0.4s ease' }}>
-
-        {/* TITLE BELOW HERO */}
-        {imgUrl && (
-          <div style={{ backgroundColor: isDarkMode ? '#1e1e1e' : 'white', padding: '24px 28px', boxShadow: '0 4px 16px rgba(0,0,0,0.1)' }}>
-            <h1 style={{ fontSize: 'clamp(22px, 3.5vw, 36px)', fontWeight: '800', lineHeight: '1.3', color: isDarkMode ? '#fff' : '#1a1a1a', margin: 0 }}>{isTranslated ? translatedTitle : article.title}</h1>
-            {article.sideHeader && <p style={{ fontSize: '15px', color: isDarkMode ? '#bbb' : '#555', margin: '8px 0 0', fontWeight: 500 }}>{isTranslated ? translatedSideHeader : article.sideHeader}</p>}
-          </div>
-        )}
-
-        {/* META */}
-        <div style={{ backgroundColor: isDarkMode ? '#1e1e1e' : 'white', padding: '16px 28px', borderTop: '1px solid ' + (isDarkMode ? '#333' : '#f0f0f0'), marginTop: imgUrl ? '0' : '16px', borderRadius: imgUrl ? '0' : '12px 12px 0 0' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              {(avatar && avatar !== 'null') ? (
-                <img src={avatar} alt={author} style={{ width: '44px', height: '44px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #f5c518' }} onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-              ) : (
-                <div style={{ width: '44px', height: '44px', borderRadius: '50%', backgroundColor: '#c41e3a', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', fontWeight: '700', border: '2px solid #f5c518', flexShrink: 0 }}>{getInitials(author)}</div>
-              )}
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                  {article.submitterId ? (
-                    <Link href={"/profile/" + article.submitterId} style={{ textDecoration: "none", color: "inherit" }}><div style={{ fontWeight: "700", fontSize: "15px", color: isDarkMode ? "#fff" : "#1a1a1a", cursor: "pointer" }}>{author}</div></Link>
-                  ) : (
-                    <div style={{ fontWeight: "700", fontSize: "15px", color: isDarkMode ? "#fff" : "#1a1a1a" }}>{author}</div>
-                  )}
-                  {article.submitterId && <AuthorBadge submitterId={article.submitterId} size="sm" />}
-                  {user && article.submitterId && article.submitterId !== user.$id && (
-                    <button onClick={() => handleFollow(article.submitterId, author)} disabled={followLoading} style={{ backgroundColor: following ? "transparent" : "#c41e3a", color: following ? "#c41e3a" : "white", border: "1px solid #c41e3a", padding: "4px 12px", borderRadius: "16px", cursor: "pointer", fontWeight: "700", fontSize: "12px" }}>
-                      {followLoading ? "..." : following ? "Following" : "+ Follow"}
-                    </button>
-                  )}
-                </div>
-                <div style={{ fontSize: '12px', color: isDarkMode ? '#aaa' : '#888', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                  {article.publishedAt && <span>{fmtDate(article.publishedAt)}</span>}
-                  {(article.locationDistrict || article.location) && <span>{article.locationArea ? article.locationArea + ', ' + (article.locationDistrict || article.location) : (article.locationDistrict || article.location)}</span>}
-                  <span>{readingTime(article.content)}</span>
-                  {article.views > 0 && <span>👁 {article.views.toLocaleString()}</span>}
-                </div>
-              </div>
+      <article className={st.article}>
+        {/* HERO */}
+        <div className={st.heroWrap}>
+          {imgUrl && (
+            <figure className={st.hero}>
+              <img src={imgUrl} alt={article.imageCaption || article.title} onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+              {article.imageCaption && <figcaption>{article.imageCaption}</figcaption>}
+            </figure>
+          )}
+          <div className={`${st.head} ${imgUrl ? '' : st.headNoImg}`}>
+            <div className={st.signRow}>
+              {station ? (
+                <Link href={regionPath(station.name)} className={st.sign}>
+                  <span className={st.signNe}>{station.ne}</span>
+                  <span className={st.signEn}>{station.name}{station.note ? ' · ' + station.note : ''}</span>
+                </Link>
+              ) : null}
+              {genre && <Link href={'/genre/' + String(genre).toLowerCase().replace(/\s+/g, '-')} className={st.genre}>{genre}</Link>}
+              {article.isBreaking && <span className={st.breaking}>● Breaking</span>}
             </div>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <button className="act-btn" onClick={handleLike} style={btnStyle(liked, '#c41e3a')}>{liked ? '❤️' : '🤍'} {likeCount > 0 ? likeCount : ''} Like</button>
-              <button className="act-btn" onClick={handleBookmark} style={btnStyle(bookmarked, '#f5c518')} >{bookmarked ? '🔖 Saved' : '🔖 Save'}</button>
-              <button className='act-btn' onClick={handleTranslate} disabled={translating} style={{ ...btnStyle(isTranslated, '#0F4C5C') }}>{translating ? 'Translating...' : isTranslated ? '🌐 Original' : '🌐 Translate'}</button>
-              <button className="act-btn" onClick={handleShare} style={btnStyle(false, '#333')}>🔗 {shareMsg || 'Share'}</button>
+            <h1 className={st.title}>{title}</h1>
+            {deck && <p className={st.deck}>{deck}</p>}
+
+            {/* TICKET: who, when, from, how long */}
+            <div className={st.ticket}>
+              <div className={st.ticketAuthor}>
+                {(avatar && avatar !== 'null') ? (
+                  <img src={avatar} alt="" className={st.avatar} onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                ) : (
+                  <span className={st.avatar}>{getInitials(author)}</span>
+                )}
+                <div className={st.authorText}>
+                  <small>Reported by</small>
+                  <span className={st.authorLine}>
+                    {article.submitterId ? <Link href={'/profile/' + article.submitterId} className={st.authorName}>{author}</Link> : <span className={st.authorName}>{author}</span>}
+                    {article.submitterId && <AuthorBadge submitterId={article.submitterId} size="sm" />}
+                  </span>
+                </div>
+                {user && article.submitterId && article.submitterId !== user.$id && (
+                  <button type="button" onClick={() => handleFollow(article.submitterId, author)} disabled={followLoading} className={`${st.follow} ${following ? st.followOn : ''}`}>
+                    {followLoading ? '…' : following ? 'Following' : '+ Follow'}
+                  </button>
+                )}
+              </div>
+              <dl className={st.ticketStubs}>
+                {article.publishedAt && <div><dt>Date</dt><dd>{fmtDate(article.publishedAt)}</dd></div>}
+                {place && <div><dt>From</dt><dd>{place}</dd></div>}
+                <div><dt>Journey</dt><dd>{readingTime(article.content)}</dd></div>
+                {article.views > 0 && <div><dt>Readers</dt><dd>{article.views.toLocaleString()}</dd></div>}
+              </dl>
+            </div>
+            <div className={st.quickActions}>
+              <button type="button" className={`${st.chip} ${liked ? st.chipLiked : ''}`} onClick={handleLike} aria-pressed={liked}>{liked ? '❤️' : '🤍'} {likeCount > 0 ? likeCount : 'Like'}</button>
+              <button type="button" className={`${st.chip} ${bookmarked ? st.chipSaved : ''}`} onClick={handleBookmark} aria-pressed={bookmarked}>🔖 {bookmarked ? 'Saved' : 'Save'}</button>
+              <button type="button" className={`${st.chip} ${isTranslated ? st.chipOn : ''}`} onClick={handleTranslate} disabled={translating}>🌐 {translating ? 'Translating…' : isTranslated ? 'Original' : 'Translate'}</button>
+              <button type="button" className={st.chip} onClick={handleShare}>🔗 {shareMsg || 'Share'}</button>
+              <a href="#comments" className={st.chip}>💬 {comments.length > 0 ? comments.length : ''} Comments</a>
             </div>
           </div>
         </div>
 
         {/* YOUTUBE */}
         {article.youtube_id && (
-          <div style={{ backgroundColor: isDarkMode ? '#1e1e1e' : 'white', padding: '0 28px 24px' }}>
-            <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, borderRadius: '12px', overflow: 'hidden' }}>
-              <iframe src={'https://www.youtube.com/embed/' + article.youtube_id} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 'none' }} allowFullScreen title={article.title} />
+          <div className={st.column}>
+            <div className={st.video}>
+              <iframe src={'https://www.youtube.com/embed/' + article.youtube_id} allowFullScreen title={article.title} />
             </div>
           </div>
         )}
@@ -748,43 +726,27 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
           try { tracker = JSON.parse(article.trackerData); } catch {}
           if (!tracker || !tracker.items || tracker.items.length === 0) return null;
           return (
-            <div style={{ backgroundColor: isDarkMode ? '#1e1e1e' : 'white', padding: '20px 28px', borderTop: '3px solid #c41e3a', margin: '0 0 2px' }}>
-              <h3 style={{ fontSize: '13px', fontWeight: '800', color: '#c41e3a', textTransform: 'uppercase', letterSpacing: '0.5px', margin: '0 0 14px' }}>Live: {tracker.title}</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {tracker.items.map((item: any, i: number) => (
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: i < tracker.items.length - 1 ? '1px solid ' + (isDarkMode ? '#333' : '#f0f0f0') : 'none' }}>
-                    <span style={{ fontSize: '14px', color: isDarkMode ? '#ddd' : '#333' }}>{item.label}</span>
-                    <span style={{ fontSize: '14px', fontWeight: '700', color: isDarkMode ? '#fff' : '#1a1a1a' }}>{item.value}</span>
-                  </div>
-                ))}
-              </div>
+            <div className={st.column}>
+              <section className={st.tracker}>
+                <h2>Live: {tracker.title}</h2>
+                <ul>
+                  {tracker.items.map((item: any, i: number) => (
+                    <li key={i}><span>{item.label}</span><b>{item.value}</b></li>
+                  ))}
+                </ul>
+              </section>
             </div>
           );
         })()}
 
-        {/* CONTENT */}
-        <div style={{ backgroundColor: isDarkMode ? '#1e1e1e' : 'white', padding: '28px', borderTop: '1px solid ' + (isDarkMode ? '#333' : '#f0f0f0'), borderBottom: '1px solid ' + (isDarkMode ? '#333' : '#f0f0f0') }}>
-          <div style={{ fontSize: 'clamp(16px, 4vw, 19px)', lineHeight: '1.7', color: isDarkMode ? '#ddd' : '#2a2a2a', whiteSpace: 'pre-wrap', maxWidth: '700px', marginLeft: 'auto', marginRight: 'auto', fontFamily: 'Georgia, serif' }}>
+        {/* STORY */}
+        <div className={st.column}>
+          <div className={st.body}>
             {article.category === 'Photo Story' ? '' : renderContent(isTranslated ? translatedContent : (article.content || article.summary), isDarkMode, article.supportingImages)}
           </div>
+        </div>
 
-
-          <div style={{ backgroundColor: isDarkMode ? '#2a1518' : '#fff8e1', border: '1px solid ' + (isDarkMode ? '#4a2530' : '#f5c518'), borderRadius: '10px', padding: '18px 20px', margin: '0 28px 20px' }}>
-            <p style={{ margin: '0 0 8px', fontSize: '14px', fontWeight: '700', color: isDarkMode ? '#f5c518' : '#7a5c00' }}>Have a tip on this story?</p>
-            <p style={{ margin: 0, fontSize: '13px', color: isDarkMode ? '#ddd' : '#5a4a00', lineHeight: '1.6' }}>
-              Email us at <a href='mailto:contact@khabardarjeeling.in' style={{ color: '#c41e3a', fontWeight: '700', textDecoration: 'none' }}>contact@khabardarjeeling.in</a>. Your identity will be protected.
-            </p>
-          </div>
-          <p style={{ margin: '0 28px 20px', fontSize: '12.5px', lineHeight: 1.6, color: isDarkMode ? '#aaa' : '#666' }}>
-            How we report: <a href='/editorial-guidelines' style={{ color: isDarkMode ? '#ddd' : '#444' }}>Editorial Guidelines</a> · <a href='/code-of-ethics' style={{ color: isDarkMode ? '#ddd' : '#444' }}>Code of Ethics and corrections</a> · Spotted an error? <a href='/grievance' style={{ color: isDarkMode ? '#ddd' : '#444' }}>Tell us</a> or <a href='/contact' style={{ color: isDarkMode ? '#ddd' : '#444' }}>contact the newsroom</a>.
-          </p>
-          <div style={{ padding: '0 28px' }}>
-            <PostStoryPromo
-              index={String(article.$id || id || '').split('').reduce((sum: number, ch: string) => sum + ch.charCodeAt(0), 0)}
-              heading="Read a story that moved you? Write yours."
-              buttonLabel={'Write yours — it’s free'}
-            />
-          </div>
+        <div className={st.column}>
           {article.galleryImageIds && article.galleryImageIds.length > 0 && (
             <div style={{ backgroundColor: isDarkMode ? '#1e1e1e' : 'white', padding: '20px 28px 28px', borderBottom: '1px solid ' + (isDarkMode ? '#333' : '#f0f0f0') }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
@@ -865,52 +827,49 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
             </div>
           )}
 
-          {(article.genre || article.category) && (
-            <div style={{ marginTop: '32px', paddingTop: '20px', borderTop: '1px solid ' + (isDarkMode ? '#333' : '#f0f0f0'), display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: '13px', fontWeight: '700', color: isDarkMode ? '#aaa' : '#888' }}>Tags:</span>
-              {[...[(article.genre || article.category), (article.locationDistrict || article.location), article.locationArea].filter(Boolean), ...extractTags(article.title, (article.genre || article.category), (article.locationDistrict || article.location))].map((tag, i) => (
-                <span key={i} style={{ backgroundColor: isDarkMode ? '#2a2a2a' : '#f5f5f5', color: '#c41e3a', padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', border: '1px solid #c41e3a22' }}>{tag}</span>
-              ))}
+        </div>
+
+        {/* END OF THE LINE */}
+        <div className={st.column}>
+          <div className={st.endLine} aria-hidden="true"><span /><b>End of the line</b><span /></div>
+          {tags.length > 0 && (
+            <div className={st.tags}>
+              {tags.map((tag, i) => <span key={i}>{tag}</span>)}
             </div>
           )}
         </div>
+      </article>
 
-        {/* BOTTOM ACTIONS */}
-        <div style={{ backgroundColor: isDarkMode ? '#1e1e1e' : 'white', padding: '16px 28px', borderRadius: '0 0 12px 12px', boxShadow: '0 4px 16px rgba(0,0,0,0.08)', marginBottom: '24px', display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button className="act-btn" onClick={handleLike} style={{ ...btnStyle(liked, '#c41e3a'), padding: '10px 20px', fontSize: '14px', fontWeight: '700' }}>{liked ? '❤️ Liked' : '🤍 Like'} {likeCount > 0 && '(' + likeCount + ')'}</button>
-          <button className="act-btn" onClick={handleBookmark} style={{ ...btnStyle(bookmarked, '#f5c518'), padding: '10px 20px', fontSize: '14px', fontWeight: '700', color: bookmarked ? '#1a1a1a' : '#333' }}>🔖 {bookmarked ? 'Saved' : 'Save'}</button>
-          <button className="act-btn" onClick={handleShare} style={{ ...btnStyle(false, '#333'), padding: '10px 20px', fontSize: '14px', fontWeight: '700' }}>🔗 {shareMsg || 'Share'}</button>
-          <a href={'https://wa.me/?text=' + encodeURIComponent(article.title + ' ' + (typeof window !== 'undefined' ? window.location.href : ''))} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
-            <button className="act-btn" style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#25D366', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '24px', cursor: 'pointer', fontWeight: '700', fontSize: '14px' }}>💬 WhatsApp</button>
-          </a>
+      {/* REACTIONS */}
+      <section className={st.reactWrap} aria-labelledby="react-title">
+        <div className={st.react}>
+          <h2 id="react-title" className={st.reactTitle}>Enjoyed the journey?</h2>
+          <p className={st.reactSub}>Like it, keep it for later, or pass it on to someone in the hills.</p>
+          <div className={st.reactBtns}>
+            <button type="button" className={`${st.bigBtn} ${liked ? st.bigLiked : ''}`} onClick={handleLike} aria-pressed={liked}>
+              <span aria-hidden="true">{liked ? '❤️' : '🤍'}</span>{liked ? 'Liked' : 'Like'}{likeCount > 0 ? <em>{likeCount}</em> : null}
+            </button>
+            <button type="button" className={`${st.bigBtn} ${bookmarked ? st.bigSaved : ''}`} onClick={handleBookmark} aria-pressed={bookmarked}>
+              <span aria-hidden="true">🔖</span>{bookmarked ? 'Saved' : 'Save'}
+            </button>
+            <button type="button" className={st.bigBtn} onClick={handleShare}><span aria-hidden="true">🔗</span>{shareMsg || 'Share'}</button>
+            <a className={`${st.bigBtn} ${st.whatsapp}`} href={'https://wa.me/?text=' + encodeURIComponent(article.title + ' ' + pageUrl)} target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">💬</span>WhatsApp
+            </a>
+          </div>
+          <p className={st.tip}>
+            <b>Have a tip on this story?</b> Email <a href="mailto:contact@khabardarjeeling.in">contact@khabardarjeeling.in</a>. Your identity will be protected.
+          </p>
         </div>
+      </section>
 
-        {relatedArticles.length > 0 && (
-          <div style={{ backgroundColor: isDarkMode ? '#1e1e1e' : 'white', padding: '28px', borderTop: '1px solid ' + (isDarkMode ? '#333' : '#f0f0f0'), marginBottom: '20px' }}>
-            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '20px', fontWeight: 700, color: isDarkMode ? '#fff' : '#1a1a1a', margin: '0 0 18px' }}>Related Stories</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
-              {relatedArticles.map((a: any) => (
-                <StoryCard key={a.$id} variant='compact' story={{ $id: a.$id, slug: a.slug, title: a.title, imageUrl: getImageUrl(a), genre: a.genre || a.category, publishedAt: a.publishedAt }} />
-              ))}
-            </div>
+      {/* COMMENTS */}
+      <section id="comments" className={st.commentsWrap} aria-labelledby="comments-title">
+        <div className={st.comments}>
+          <div className={st.sectionHead}>
+            <h2 id="comments-title">Comments <span>({comments.length})</span></h2>
+            <small>Platform talk · be kind, stay on topic</small>
           </div>
-        )}
-        {authorArticles.length > 0 && (
-          <div style={{ backgroundColor: isDarkMode ? '#1e1e1e' : 'white', padding: '28px', borderTop: '1px solid ' + (isDarkMode ? '#333' : '#f0f0f0'), marginBottom: '20px' }}>
-            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '20px', fontWeight: 700, color: isDarkMode ? '#fff' : '#1a1a1a', margin: '0 0 18px' }}>More from {article.submitterName || article.authorName || 'this author'}</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
-              {authorArticles.map((a: any) => (
-                <StoryCard key={a.$id} variant='compact' story={{ $id: a.$id, slug: a.slug, title: a.title, imageUrl: getImageUrl(a), genre: a.genre || a.category, publishedAt: a.publishedAt }} />
-              ))}
-            </div>
-          </div>
-        )}
-        {/* COMMENTS */}
-        <div style={{ backgroundColor: isDarkMode ? '#1e1e1e' : 'white', borderRadius: '12px', padding: '24px 28px', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', marginBottom: '24px' }}>
-          <h3 style={{ fontSize: '18px', fontWeight: '800', color: isDarkMode ? '#fff' : '#1a1a1a', marginBottom: '20px', paddingBottom: '12px', borderBottom: '2px solid #f5c518', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            Comments <span style={{ fontSize: '14px', fontWeight: '600', color: isDarkMode ? '#aaa' : '#888' }}>({comments.length})</span>
-          </h3>
-
           {/* NEW COMMENT */}
           <div style={{ display: 'flex', gap: '10px', marginBottom: '24px', alignItems: 'flex-start' }}>
             <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: user ? '#c41e3a' : '#ddd', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: '700', flexShrink: 0, marginTop: '4px' }}>
@@ -1016,30 +975,63 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
             </div>
           )}
         </div>
+      </section>
 
+      {/* NEXT DEPARTURES: related stories */}
+      {relatedArticles.length > 0 && (
+        <section className={st.departWrap} aria-labelledby="related-title">
+          <div className={st.departures}>
+            <div className={st.departHead}>
+              <h2 id="related-title">Next departures</h2>
+              <span aria-hidden="true">RELATED STORIES</span>
+            </div>
+            <ul className={st.departList}>
+              {relatedArticles.map((a: any) => {
+                const pic = getImageUrl(a);
+                return (
+                  <li key={a.$id}>
+                    <Link href={'/article/' + (a.slug || a.$id)} className={st.depart}>
+                      {pic ? <img src={pic} alt="" loading="lazy" /> : <span className={st.departNoImg}>KD</span>}
+                      <span className={st.departText}>
+                        <span className={st.departMeta}>{a.publishedAt ? boardDate(a.publishedAt) : ''}{(a.locationDistrict || a.genre || a.category) ? ' · ' + (a.locationDistrict || a.genre || a.category) : ''}</span>
+                        <span className={st.departTitle}>{a.title}</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </section>
+      )}
 
-        {/* COPYRIGHT FOOTER */}
-        <div style={{ backgroundColor: isDarkMode ? '#2a1518' : '#f9f9f9', borderTop: '2px solid #c41e3a', padding: '24px 28px', marginBottom: '24px', textAlign: 'center' }}>
-          <p style={{ margin: '0 0 6px', fontSize: '13px', color: isDarkMode ? '#aaa' : '#888', fontWeight: '500' }}>
-            © {new Date(article.publishedAt || article.$createdAt || new Date()).getFullYear()} Khabar Darjeeling
-          </p>
-          <p style={{ margin: 0, fontSize: '14px', fontWeight: '700', color: isDarkMode ? '#fff' : '#1a1a1a' }}>
-            By {article.submitterName || article.authorName || 'Staff Reporter'}
-          </p>
-          <p style={{ margin: '8px 0 0', fontSize: '12px', color: isDarkMode ? '#999' : '#aaa', lineHeight: '1.5' }}>
-            All rights reserved. Content may not be reproduced without permission.
-          </p>
-        </div>
-        {/* BACK */}
-        <div style={{ textAlign: 'center', paddingBottom: '40px' }}>
-          <Link href="/" style={{ textDecoration: 'none' }}>
-            <button style={{ backgroundColor: '#c41e3a', color: 'white', padding: '12px 32px', border: 'none', borderRadius: '24px', cursor: 'pointer', fontSize: '15px', fontWeight: '700', boxShadow: '0 4px 12px rgba(196,30,58,0.3)' }}> Back to Home</button>
-          </Link>
-        </div>
+      {authorArticles.length > 0 && (
+        <section className={st.moreWrap} aria-labelledby="more-title">
+          <div className={st.sectionHead}>
+            <h2 id="more-title">More from {article.submitterName || article.authorName || 'this author'}</h2>
+          </div>
+          <div className={st.moreGrid}>
+            {authorArticles.map((a: any) => (
+              <StoryCard key={a.$id} variant='compact' story={{ $id: a.$id, slug: a.slug, title: a.title, imageUrl: getImageUrl(a), genre: a.genre || a.category, publishedAt: a.publishedAt }} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className={st.promo}>
+        <PostStoryPromo
+          index={String(article.$id || id || '').split('').reduce((sum: number, ch: string) => sum + ch.charCodeAt(0), 0)}
+          heading="Read a story that moved you? Write yours."
+          buttonLabel={'Write yours — it’s free'}
+        />
+        <p className={st.howWe}>
+          How we report: <a href="/editorial-guidelines">Editorial Guidelines</a> · <a href="/code-of-ethics">Code of Ethics and corrections</a> · Spotted an error? <a href="/grievance">Tell us</a> or <a href="/contact">contact the newsroom</a>.
+        </p>
+        <p className={st.copy}>© {new Date(article.publishedAt || article.$createdAt || new Date()).getFullYear()} Khabar Darjeeling · By {author}. All rights reserved. Content may not be reproduced without permission.</p>
+        <p className={st.backHome}><Link href="/">← Back to the main line</Link></p>
       </div>
+      <div className={st.stripe} aria-hidden="true" />
+      <SiteFooter isDarkMode={isDarkMode} />
     </div>
   );
 }
-
-
-
