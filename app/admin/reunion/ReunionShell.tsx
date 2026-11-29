@@ -34,6 +34,7 @@ export default function ReunionShell({ children }: { children: (viewer: ReunionV
           </Link>
           <nav className={s.topLinks} aria-label="Admin">
             <Link href="/admin/reunion">All cases</Link>
+            {viewer?.isAdmin && <Link href="/admin/reunion/team">Team</Link>}
             <Link href="/admin">Admin panel</Link>
             <Link href="/">Site</Link>
           </nav>

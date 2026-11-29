@@ -41,6 +41,32 @@ async function publicCase(db: D1Database, code: string): Promise<Row | null> {
     .first<Row>();
 }
 
+// GET /public  open appeals for the home page: same double lock as above
+// (switched public + active story consent), unresolved only, newest first.
+reunionPublic.get('/public', async (c) => {
+  const { results } = await c.env.DB
+    .prepare(
+      `SELECT rc.case_code, rc.title, rc.public_headline, rc.public_story, m.public_key
+       FROM reunion_cases rc
+       LEFT JOIN reunion_case_media m ON m.id = rc.public_photo_media_id AND m.public_key IS NOT NULL AND m.deleted_at IS NULL
+       WHERE rc.public_enabled = 1 AND rc.deleted_at IS NULL
+         AND rc.status NOT IN ('family_located', 'contact_established', 'reunion_arranged', 'successfully_reunited', 'closed', 'archived')
+         AND EXISTS (SELECT 1 FROM reunion_case_consents k WHERE k.case_id = rc.id AND k.withdrawn_at IS NULL AND k.scope IN ('public_story', 'both'))
+       ORDER BY rc.updated_at DESC LIMIT 3`
+    )
+    .all<Row>();
+  const res = c.json({
+    appeals: results.map((r) => ({
+      caseCode: r.case_code,
+      headline: r.public_headline || r.title,
+      summary: String(r.public_story || '').replace(/\s+/g, ' ').trim().slice(0, 240),
+      photoKey: r.public_key || null,
+    })),
+  });
+  res.headers.set('cache-control', 'public, max-age=60');
+  return res;
+});
+
 reunionPublic.get('/public/:code', async (c) => {
   const row = await publicCase(c.env.DB, c.req.param('code'));
   if (!row) return c.json({ error: 'Not found' }, 404);

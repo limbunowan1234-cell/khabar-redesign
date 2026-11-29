@@ -64,7 +64,10 @@ function Dashboard({ viewer }: { viewer: ReunionViewer }) {
           <h1 className={s.h1}>Family Reunion Cases</h1>
           <p className={s.sub}>Reconnecting families, one verified lead at a time. Signed in as {viewer.name}{viewer.isAdmin ? ' (admin)' : ''}.</p>
         </div>
-        <button type="button" className={`${s.btn} ${s.btnRed}`} onClick={() => setCreating(true)}>+ New case</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {viewer.isAdmin && <Link className={s.btn} href="/admin/reunion/team">👥 Team</Link>}
+          <button type="button" className={`${s.btn} ${s.btnRed}`} onClick={() => setCreating(true)}>+ New case</button>
+        </div>
       </div>
 
       {error && <p className={s.error}>{error}</p>}

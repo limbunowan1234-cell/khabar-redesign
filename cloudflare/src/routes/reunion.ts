@@ -9,6 +9,7 @@ import {
 import { reunionMedia } from './reunionMedia';
 import { reunionNews } from './reunionNews';
 import { reunionPublic } from './reunionPublic';
+import { logModeration } from '../lib/moderation';
 
 // Family Reunion case management (KD-FR-xxx). Everything here is staff-only
 // (admins + the "reunion" label) unless marked otherwise. Tables:
@@ -53,6 +54,86 @@ reunion.get('/team', async (c) => {
     )
     .all<Row>();
   return c.json({ documents: results.map((r) => ({ $id: r.id, name: r.name })) });
+});
+
+// ---- team management (admins only) ----------------------------------------
+// Case team = admins plus anyone with the "reunion" label. Admins add or
+// remove only the "reunion" label here; the admin label is never touched.
+// Every change goes into moderation_log. A change reaches the person's
+// session after they log out and back in (labels live in the login token).
+
+const ADMIN_EMAIL_SQL = "lower(email) = 'nowanad@gmail.com'";
+function parseLabels(raw: unknown): string[] {
+  try { const v = JSON.parse(String(raw || '[]')); return Array.isArray(v) ? v.map(String) : []; } catch { return []; }
+}
+async function adminUser(c: Ctx): Promise<AppUser | null> {
+  const user = await staffUser(c);
+  return user && isAdmin(user) ? user : null;
+}
+function memberOut(r: Row) {
+  const labels = parseLabels(r.labels);
+  const owner = String(r.email || '').toLowerCase() === 'nowanad@gmail.com';
+  return {
+    id: r.id, name: r.name, email: r.email,
+    isAdmin: owner || labels.includes('admin'), isReunion: labels.includes('reunion'),
+    isReporter: labels.includes('reporter'), suspended: labels.includes('suspended'),
+    assignedCases: Number(r.assigned || 0),
+  };
+}
+const MEMBER_COLS = `u.id, u.name, u.email, u.labels,
+  (SELECT COUNT(*) FROM reunion_cases rc WHERE rc.assigned_to = u.id AND rc.deleted_at IS NULL AND rc.status <> 'archived') AS assigned`;
+
+reunion.get('/team-members', async (c) => {
+  if (!(await adminUser(c))) return c.json({ error: 'Only admins manage the case team' }, 403);
+  const { results } = await c.env.DB
+    .prepare(`SELECT ${MEMBER_COLS} FROM users u WHERE u.labels LIKE '%"admin"%' OR u.labels LIKE '%"reunion"%' OR ${ADMIN_EMAIL_SQL} ORDER BY u.name`)
+    .all<Row>();
+  return c.json({ members: results.map(memberOut) });
+});
+
+reunion.get('/team-members/search', async (c) => {
+  if (!(await adminUser(c))) return c.json({ error: 'Only admins manage the case team' }, 403);
+  const q = (c.req.query('q') || '').trim().toLowerCase().slice(0, 100);
+  if (q.length < 2) return c.json({ users: [] });
+  const like = '%' + q.replace(/[%_\\]/g, (m) => '\\' + m) + '%';
+  const { results } = await c.env.DB
+    .prepare(`SELECT ${MEMBER_COLS} FROM users u WHERE lower(u.name) LIKE ? ESCAPE '\\' OR lower(u.email) LIKE ? ESCAPE '\\' ORDER BY u.name LIMIT 10`)
+    .bind(like, like)
+    .all<Row>();
+  return c.json({ users: results.map(memberOut) });
+});
+
+reunion.post('/team-members', async (c) => {
+  const admin = await adminUser(c);
+  if (!admin) return c.json({ error: 'Only admins manage the case team' }, 403);
+  const body = (await c.req.json().catch(() => ({}))) as { userId?: string };
+  const userId = str(body.userId, 100);
+  if (!userId) return c.json({ error: 'userId is required' }, 400);
+  const row = await c.env.DB.prepare('SELECT id, name, email, labels FROM users WHERE id = ?').bind(userId).first<Row>();
+  if (!row) return c.json({ error: 'User not found' }, 404);
+  const labels = parseLabels(row.labels);
+  if (labels.includes('suspended')) return c.json({ error: 'This account is suspended. Lift the suspension first.' }, 409);
+  if (!labels.includes('reunion')) {
+    labels.push('reunion');
+    await c.env.DB.prepare('UPDATE users SET labels = ? WHERE id = ?').bind(JSON.stringify(labels), userId).run();
+    await logModeration(c.env.DB, admin, 'reunion_add', 'user', userId, `Added to Family Reunion case team: ${row.name || row.email}`);
+  }
+  return c.json({ ok: true });
+});
+
+reunion.delete('/team-members/:userId', async (c) => {
+  const admin = await adminUser(c);
+  if (!admin) return c.json({ error: 'Only admins manage the case team' }, 403);
+  const userId = c.req.param('userId');
+  const row = await c.env.DB.prepare('SELECT id, name, email, labels FROM users WHERE id = ?').bind(userId).first<Row>();
+  if (!row) return c.json({ error: 'User not found' }, 404);
+  const labels = parseLabels(row.labels);
+  if (labels.includes('reunion')) {
+    await c.env.DB.prepare('UPDATE users SET labels = ? WHERE id = ?').bind(JSON.stringify(labels.filter((l) => l !== 'reunion')), userId).run();
+    await logModeration(c.env.DB, admin, 'reunion_remove', 'user', userId, `Removed from Family Reunion case team: ${row.name || row.email}`);
+  }
+  const stillAdmin = String(row.email || '').toLowerCase() === 'nowanad@gmail.com' || labels.includes('admin');
+  return c.json({ ok: true, stillAdmin });
 });
 
 // ---- dashboard -------------------------------------------------------------

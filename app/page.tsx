@@ -4,6 +4,7 @@ import OrgJsonLd from '@/components/OrgJsonLd';
 import { truncateChars } from '@/lib/textPreview';
 import type { BulletinVideo } from '@/components/GorkhaTVSection';
 import { STATIONS, toStationStory, type StationData } from '@/lib/stations';
+import type { HomeAppeal } from '@/components/HomeAppeals';
 
 const SITE = 'https://khabardarjeeling.in';
 // Week 6 of the Cloudflare migration (see cloudflare/README.md).
@@ -85,8 +86,20 @@ async function fetchStationData(): Promise<StationData> {
   return Object.fromEntries(entries);
 }
 
+// Open Family Reunion appeals (only cases switched public with consent).
+async function fetchAppeals(): Promise<HomeAppeal[]> {
+  try {
+    const res = await fetch((process.env.NEXT_PUBLIC_WORKER_API || WORKER_URL) + '/reunion/public', { next: { revalidate: 60 } });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.appeals || [];
+  } catch {
+    return [];
+  }
+}
+
 export default async function Page() {
-  const [articles, bulletinVideos, stationData] = await Promise.all([fetchLatestArticles(), fetchBulletinVideos(), fetchStationData()]);
+  const [articles, bulletinVideos, stationData, appeals] = await Promise.all([fetchLatestArticles(), fetchBulletinVideos(), fetchStationData(), fetchAppeals()]);
 
   const itemListJsonLd = articles.length > 0 ? {
     '@context': 'https://schema.org',
@@ -124,7 +137,7 @@ export default async function Page() {
         </ul>
       </div>
 
-      <HomeClient initialArticles={articles} initialIsMobile={true} bulletinVideos={bulletinVideos} stationData={stationData} />
+      <HomeClient initialArticles={articles} initialIsMobile={true} bulletinVideos={bulletinVideos} stationData={stationData} appeals={appeals} />
     </>
   );
 }
