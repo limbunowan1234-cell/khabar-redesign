@@ -76,6 +76,12 @@ custom_domain = true
 # extra bucket/route/script surface.
 
 # Secrets (set via `wrangler secret put NAME`, never committed here):
+#   PAHAD_WEBHOOK_SECRET -- automatic posting of approved PAHAD community news
+#     (src/routes/partnerNews.ts, POST /partner-news/pahad). Same value as
+#     NEWS_FEED_TOKEN on PAHAD's Vercel project; PAHAD signs each story with it.
+#     Without it the route answers 503 and nothing is posted. Optional plain
+#     var PAHAD_AUTO_PUBLISH = "false" holds stories as pending_review instead
+#     of publishing them at once.
 #   AUTH_JWT_SECRET — signs/verifies the short-lived access JWTs issued by
 #     POST /auth/token (see src/routes/auth.ts, src/lib/jwt.ts). Also held
 #     as a Vercel env var of the same name for the ~9 Next.js admin API

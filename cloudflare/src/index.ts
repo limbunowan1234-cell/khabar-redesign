@@ -30,6 +30,7 @@ import { deviceTokens } from './routes/deviceTokens';
 import { roads } from './routes/roads';
 import { reports } from './routes/reports';
 import { reunion } from './routes/reunion';
+import { partnerNews } from './routes/partnerNews';
 
 type Bindings = { DB: D1Database; IMAGES: R2Bucket; REUNION_PRIVATE: R2Bucket; AUTH_JWT_SECRET: string; AI: Ai };
 
@@ -101,6 +102,7 @@ app.route('/device-tokens', deviceTokens);
 app.route('/roads', roads);
 app.route('/reports', reports);
 app.route('/reunion', reunion);
+app.route('/partner-news', partnerNews);
 
 export default {
   fetch: app.fetch,
