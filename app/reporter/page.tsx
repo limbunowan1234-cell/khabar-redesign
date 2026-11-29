@@ -72,9 +72,14 @@ export default function ReporterPage() {
             <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 800 }}>Khabar Reporter Panel</h1>
             <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'rgba(255,255,255,0.7)' }}>Welcome, {user?.name}{isAdmin ? ' (Admin)' : ''}</p>
           </div>
-          {isAdmin && (
-            <Link href="/admin" style={{ background: '#D4AF37', color: '#0F4C5C', padding: '8px 16px', borderRadius: '8px', textDecoration: 'none', fontWeight: 700, fontSize: '13px' }}>Full Admin Panel</Link>
-          )}
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {(isAdmin || (user?.labels || []).includes('reunion')) && (
+              <Link href="/admin/reunion" style={{ background: '#0d1117', color: 'white', padding: '8px 16px', borderRadius: '8px', textDecoration: 'none', fontWeight: 700, fontSize: '13px', border: '1px solid rgba(255,255,255,0.25)' }}>🤝 Family Reunion Cases</Link>
+            )}
+            {isAdmin && (
+              <Link href="/admin" style={{ background: '#D4AF37', color: '#0F4C5C', padding: '8px 16px', borderRadius: '8px', textDecoration: 'none', fontWeight: 700, fontSize: '13px' }}>Full Admin Panel</Link>
+            )}
+          </div>
         </div>
       </div>
       <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '30px 20px' }}>
