@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import s from './Ghumti.module.css';
+import GhumtiChat from './GhumtiChat';
 import {
   GHUMTI_API, GHUMTI_AREAS, GHUMTI_KINDS, GHUMTI_AI_NAME, areaLabel, kindMeta, photoUrl, timeAgo,
   type GhumtiBulletin, type GhumtiReport,
@@ -160,7 +161,7 @@ export default function GhumtiClient({ initialReports, bulletins, verified }: Pr
             )}
           </div>
 
-          <AskGhumti />
+          <GhumtiChat />
 
           <div className={s.card}>
             <h2 className={s.cardTitle}><span>✔ Verified by Khabar Darjeeling</span></h2>
@@ -188,47 +189,5 @@ export default function GhumtiClient({ initialReports, bulletins, verified }: Pr
         </div>
       </div>
     </>
-  );
-}
-
-function AskGhumti() {
-  const [q, setQ] = useState('');
-  const [answer, setAnswer] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function ask(e: React.FormEvent) {
-    e.preventDefault();
-    if (q.trim().length < 3 || busy) return;
-    setBusy(true); setError(''); setAnswer('');
-    try {
-      const res = await fetch(GHUMTI_API + '/ghumti/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: q }) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) setError(data.error || 'Something went wrong. Please try again.');
-      else setAnswer(data.answer || '');
-    } catch {
-      setError('Could not reach Ghumti AI. Check your connection and try again.');
-    }
-    setBusy(false);
-  }
-
-  return (
-    <div className={s.aiCard}>
-      <div className={s.aiHead}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/ghumti/icon-192.png" alt="" className={s.aiAvatar} />
-        <div>
-          <p className={s.aiName}>Ask {GHUMTI_AI_NAME}</p>
-          <span className={s.aiBadge}>Namaste! Ask me about any hill road</span>
-        </div>
-      </div>
-      <form className={s.ask} onSubmit={ask}>
-        <input className={s.askInput} value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} placeholder="e.g. Is NH-10 open to Gangtok today?" aria-label="Your question about a road" />
-        <button className={s.askBtn} disabled={busy || q.trim().length < 3}>{busy ? '…' : 'Ask'}</button>
-      </form>
-      {answer && <p className={s.answer}>{answer}</p>}
-      {error && <p className={s.error}>{error}</p>}
-      <p className={s.bulletinMeta}>{GHUMTI_AI_NAME} answers only from reader reports and verified entries on this page. It can be wrong; check locally before you travel.</p>
-    </div>
   );
 }

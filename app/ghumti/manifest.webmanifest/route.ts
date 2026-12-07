@@ -24,6 +24,7 @@ export function GET() {
     ],
     shortcuts: [
       { name: 'Report a road problem', short_name: 'Report', url: '/ghumti/report', icons: [{ src: '/ghumti/icon-192.png', sizes: '192x192' }] },
+      { name: 'Chat with Ghumti AI', short_name: 'Ghumti AI', url: '/ghumti/chat', icons: [{ src: '/ghumti/icon-192.png', sizes: '192x192' }] },
     ],
   };
   return new Response(JSON.stringify(manifest), {

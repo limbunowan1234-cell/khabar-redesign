@@ -11,7 +11,7 @@ import { sniffImage } from './cdn';
 //  POST  /ghumti/reports/:id/flag     "this report is wrong"; FLAGS_TO_HIDE
 //                                     different IPs hide it automatically
 //  GET   /ghumti/bulletins            Ghumti AI's newest bulletin for each area
-//  POST  /ghumti/ask                  ask Ghumti AI about a road (rate limited)
+//  POST  /ghumti/chat                 talk with Ghumti AI (multi-turn; /ask is an alias)
 //  GET   /ghumti/admin/reports        admin: everything, hidden included
 //  PATCH /ghumti/admin/reports/:id    admin: { hidden: true|false }
 //  POST  /ghumti/admin/run-bulletins  admin: run the 6-hourly AI job now
@@ -55,7 +55,7 @@ const LIVE_HOURS = 48;
 const BULLETIN_LOOKBACK_HOURS = 24;
 const FLAGS_TO_HIDE = 3;
 const REPORTS_PER_DAY = 10;
-const QUESTIONS_PER_DAY = 30;
+const QUESTIONS_PER_DAY = 80; // chat messages per IP per day
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 // Roughly the Darjeeling hills, the Siliguri plains and Sikkim. A pin outside
@@ -346,44 +346,96 @@ ${reports.map(reportLine).join('\n')}`;
   return out;
 }
 
-// ---------------------------------------------------------------- ask
+// ---------------------------------------------------------------- chat
 
-// POST /ghumti/ask  { question }
-ghumti.post('/ask', async (c) => {
-  const body = (await c.req.json().catch(() => null)) as { question?: string } | null;
-  const question = clean(body?.question, 300);
-  if (question.length < 3) return c.json({ error: 'Please type a question about a road.' }, 400);
+// A friendly, multi-turn conversation with Ghumti AI. The browser keeps the
+// conversation and sends the recent turns each time; nothing is stored here.
+//
+// POST /ghumti/chat  { messages: [{ role: "user" | "assistant", content }] }
+// POST /ghumti/ask   { question }   (older one-shot form, still accepted)
+const CHAT_TURNS = 12;
+const CHAT_MSG_MAX = 600;
+
+const CHAT_STYLE = `
+How you talk:
+- You are a warm, friendly local from the hills who knows the roads: like a helpful dai or didi at a tea stall, not a robot. Short, natural, conversational replies (usually 2-4 sentences). Use the traveller's language: English, Nepali (Devanagari or Roman), or Hindi; light, natural Nepali words like "Namaste", "hajur", "dai", "didi" are welcome when the traveller writes casually.
+- Remember the conversation. Use what they already told you (where they are, where they are going, when, by car/bike/taxi) instead of asking again.
+- If a road question is vague, ask ONE short follow-up question (for example "Where are you starting from, and are you travelling today or tomorrow?").
+- When you have information, give it plainly first, then one useful next step (an alternative route that appears in the verified entries, "leave early", "check with the local traffic police", "tap Report a road problem if you see something").
+- You may give general, timeless hill-travel safety advice (start early, avoid driving after dark in monsoon or fog, carry warm clothes and water, keep fuel topped up, allow extra time on hill roads, be careful on hairpin bends). Never present general advice as current news.
+- Small talk is fine (greetings, thanks, "who are you?"): answer briefly and kindly, then steer back to roads and travel. For unrelated requests (homework, coding, politics, medical or legal advice), say kindly that you only help with roads and travel in the hills.
+- Never claim to see live cameras, GPS or traffic data. Your knowledge is only the verified entries, reader reports and bulletins below, plus general travel sense.
+- If they mention an emergency or accident with injuries, tell them to call 112 right away.`;
+
+type ChatMsg = { role: 'user' | 'assistant'; content: string };
+
+function parseChat(body: any): ChatMsg[] {
+  if (Array.isArray(body?.messages)) {
+    return body.messages
+      .filter((m: any) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+      .map((m: any) => ({ role: m.role, content: clean(m.content, CHAT_MSG_MAX) }))
+      .filter((m: ChatMsg) => m.content)
+      .slice(-CHAT_TURNS);
+  }
+  const q = clean(body?.question, CHAT_MSG_MAX);
+  return q ? [{ role: 'user', content: q }] : [];
+}
+
+async function chatHandler(c: any) {
+  const body = await c.req.json().catch(() => null);
+  const messages = parseChat(body);
+  if (!messages.length || messages[messages.length - 1].role !== 'user') return c.json({ error: 'Please type a message.' }, 400);
+  if (messages[messages.length - 1].content.length < 1) return c.json({ error: 'Please type a message.' }, 400);
   const ip = c.req.header('CF-Connecting-IP') || null;
   if (!(await takeLimit(c.env, ip, 'ask', QUESTIONS_PER_DAY))) {
-    return c.json({ error: 'You have asked Ghumti AI a lot today. Please try again tomorrow.' }, 429);
+    return c.json({ error: 'We have chatted a lot today! Please come back tomorrow. For anything urgent on the road, ask the local traffic police.' }, 429);
   }
-  const [{ results: reports }, { results: verified }] = await Promise.all([
+  const [{ results: reports }, { results: verified }, { results: bulletins }] = await Promise.all([
     c.env.DB
       .prepare(`SELECT * FROM ghumti_reports WHERE hidden = 0 AND created_at >= datetime('now', '-${LIVE_HOURS} hours') ORDER BY created_at DESC LIMIT 60`)
-      .all<any>(),
-    c.env.DB.prepare('SELECT name, status, summary, diversion, next_date FROM road_status WHERE active = 1 ORDER BY updated_at DESC LIMIT 20').all<any>(),
+      .all(),
+    c.env.DB.prepare('SELECT name, status, summary, diversion, next_date, updated_at FROM road_status WHERE active = 1 ORDER BY updated_at DESC LIMIT 20').all(),
+    c.env.DB.prepare(
+      `SELECT area, headline, body, created_at FROM (
+         SELECT b.*, ROW_NUMBER() OVER (PARTITION BY area ORDER BY created_at DESC, rowid DESC) AS rn FROM ghumti_bulletins b
+       ) WHERE rn = 1 AND report_count > 0`
+    ).all(),
   ]);
   if (c.env.GHUMTI_AI_MOCK === '1') {
-    return c.json({ answer: `[Mock answer, local testing] I have ${reports.length} reader report(s) and ${verified.length} verified entries to go on.` });
+    const last = messages[messages.length - 1].content;
+    return c.json({ answer: `[Mock reply, local testing] Namaste! You said "${last.slice(0, 60)}". This is turn ${messages.filter((m) => m.role === 'user').length} of our chat; I have ${reports.length} reader report(s) and ${verified.length} verified entries.` });
   }
-  const context = `Verified newsroom entries:
-${verified.map((v: any) => `- ${v.name} [${v.status}]: ${v.summary}${v.diversion ? ' Diversion: ' + v.diversion : ''}${v.next_date ? ' Next: ' + v.next_date : ''}`).join('\n') || '- none'}
+  const now = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const context = `Current date and time in India: ${now}.
 
-Reader reports from the last ${LIVE_HOURS} hours (unverified, newest first):
-${reports.map((r: any) => `${reportLine(r).replace('- ', '- (' + (AREAS[r.area] || r.area) + ') ')}`).join('\n') || '- none'}`;
+Verified entries from the Khabar Darjeeling newsroom (you may state these as verified):
+${(verified as any[]).map((v) => `- ${v.name} [${v.status}]: ${v.summary}${v.diversion ? ' Diversion: ' + v.diversion : ''}${v.next_date ? ' Next: ' + v.next_date : ''} (updated ${String(v.updated_at).slice(0, 10)})`).join('\n') || '- none'}
+
+Reader reports from the last ${LIVE_HOURS} hours (UNVERIFIED, newest first; times are UTC):
+${(reports as any[]).map((r) => reportLine(r).replace('- ', '- (' + (AREAS[r.area] || r.area) + ') ')).join('\n') || '- none'}
+
+Latest Ghumti AI bulletins (summaries of reader reports):
+${(bulletins as any[]).map((b) => `- ${AREAS[b.area] || b.area}: ${b.headline}. ${b.body}`).join('\n') || '- none'}`;
   try {
-    const answer = await aiText(
-      c.env,
-      GHUMTI_PERSONA + '\n- Answer only questions about roads, bridges, traffic and travel conditions in your area. For anything else, politely say you only help with roads.\n- Answer in the language of the question (English or Nepali). At most 5 sentences.',
-      `${context}\n\nTraveller's question: """${question}"""`,
-      400
-    );
-    return c.json({ answer: answer.slice(0, 1500) });
+    const result = (await c.env.AI.run(MODEL as any, {
+      messages: [
+        { role: 'system', content: GHUMTI_PERSONA + '\n' + CHAT_STYLE + '\n\n--- What you know right now ---\n' + context },
+        ...messages,
+      ],
+      max_tokens: 450,
+      temperature: 0.6,
+    })) as any;
+    const answer = typeof result?.response === 'string' ? result.response : typeof result === 'string' ? result : '';
+    if (!answer.trim()) throw new Error('empty answer');
+    return c.json({ answer: answer.trim().slice(0, 1800) });
   } catch (err) {
-    console.error('ghumti ask failed', err);
+    console.error('ghumti chat failed', err);
     return c.json({ error: 'Ghumti AI is busy right now. Please try again in a minute.' }, 502);
   }
-});
+}
+
+ghumti.post('/chat', chatHandler);
+ghumti.post('/ask', chatHandler);
 
 // ---------------------------------------------------------------- admin
 

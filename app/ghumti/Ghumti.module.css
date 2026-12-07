@@ -130,3 +130,28 @@
 .submit:disabled { opacity: 0.6; cursor: default; }
 .done { text-align: center; padding: 30px 10px; }
 .doneTitle { font-size: 22px; font-weight: 900; margin: 6px 0; color: var(--g-navy); }
+
+/* Ghumti AI chat */
+.chat { composes: aiCard; display: flex; flex-direction: column; }
+.chatFull { height: calc(100vh - 150px); min-height: 480px; margin-bottom: 0; }
+.chatHead { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--g-line); }
+.chatStatus { font-size: 11px; color: var(--g-muted); font-weight: 600; }
+.onlineDot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 4px; vertical-align: 0; }
+.chatReset { background: #fff; border: 2px solid var(--g-line); color: var(--g-blue); border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 800; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.chatLog { flex: 1; overflow-y: auto; padding: 12px 2px; display: flex; flex-direction: column; gap: 10px; max-height: 420px; min-height: 220px; }
+.chatFull .chatLog { max-height: none; }
+.rowBot, .rowMe { display: flex; align-items: flex-end; gap: 8px; }
+.rowMe { justify-content: flex-end; }
+.bubbleAvatar { width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0; }
+.bubbleBot, .bubbleMe { max-width: 82%; padding: 9px 13px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubbleBot { background: #fff; border: 2px solid var(--g-line); color: var(--g-ink); border-radius: 4px 18px 18px 18px; }
+.bubbleMe { background: var(--g-blue); color: #fff; border-radius: 18px 4px 18px 18px; }
+.typing { display: inline-flex; gap: 4px; padding: 3px 0; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--g-sky); animation: gDot 1s infinite ease-in-out; }
+.typing i:nth-child(2) { animation-delay: 0.15s; }
+.typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes gDot { 0%, 80%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 36px; }
+.chip { background: #fff8e1; border: 1px solid #fde68a; color: var(--g-navy); border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; text-align: left; }
+.chip:hover { background: var(--g-yellow); }
+.chatInputRow { display: flex; gap: 8px; margin-top: 8px; }
