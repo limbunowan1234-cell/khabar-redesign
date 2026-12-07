@@ -31,8 +31,9 @@ import { roads } from './routes/roads';
 import { reports } from './routes/reports';
 import { reunion } from './routes/reunion';
 import { partnerNews } from './routes/partnerNews';
+import { ghumti, runGhumtiBulletins } from './routes/ghumti';
 
-type Bindings = { DB: D1Database; IMAGES: R2Bucket; REUNION_PRIVATE: R2Bucket; AUTH_JWT_SECRET: string; AI: Ai };
+type Bindings = { DB: D1Database; IMAGES: R2Bucket; REUNION_PRIVATE: R2Bucket; AUTH_JWT_SECRET: string; AI: Ai; TURNSTILE_SECRET?: string; GHUMTI_AI_MOCK?: string };
 
 // Mirrors components/WeatherWidget.tsx's CITIES and components/
 // WeatherWarning.tsx's getSeverity() in the Next.js app -- duplicated
@@ -103,6 +104,7 @@ app.route('/roads', roads);
 app.route('/reports', reports);
 app.route('/reunion', reunion);
 app.route('/partner-news', partnerNews);
+app.route('/ghumti', ghumti);
 
 export default {
   fetch: app.fetch,
@@ -173,6 +175,15 @@ export default {
           }
         }
       })());
+      return;
+    }
+
+    if (event.cron === '0 */6 * * *') {
+      // [GHUMTI]: every 6 hours Ghumti AI reads the last day of reader road
+      // reports for each area and writes one short bulletin per area into
+      // ghumti_bulletins (see src/routes/ghumti.ts). Never touches
+      // road_status.
+      ctx.waitUntil(runGhumtiBulletins(env).then(() => undefined, (err) => console.error('ghumti cron failed', err)));
       return;
     }
 

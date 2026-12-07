@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { getWorkerAuthToken } from '@/lib/appwrite';
 import { ROAD_STATUSES, statusMeta, formatDay, daysSince, isStale, type RoadEntry } from '@/lib/roadStatus';
+import GhumtiModeration from './GhumtiModeration';
 
 const endpoint = 'https://api.khabardarjeeling.in';
 const ADMIN_EMAIL = 'nowanad@gmail.com';
@@ -143,7 +144,7 @@ export default function AdminRoadsPage() {
           <Link href="/admin" style={{ color: 'rgba(255,255,255,0.7)', fontSize: '13px', textDecoration: 'none', display: 'block', marginBottom: '4px' }}>Back to Admin</Link>
           <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 800 }}>Road Status</h1>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'rgba(255,255,255,0.75)' }}>
-            Edits the public <Link href="/road-status" style={{ color: '#f5c518' }}>/road-status</Link> page.
+            Edits the verified entries on the public <Link href="/ghumti" style={{ color: '#f5c518' }}>Ghumti</Link> page (/road-status redirects there).
           </p>
         </div>
       </div>
@@ -232,6 +233,8 @@ export default function AdminRoadsPage() {
             })}
           </div>
         )}
+
+        <GhumtiModeration />
       </div>
     </div>
   );

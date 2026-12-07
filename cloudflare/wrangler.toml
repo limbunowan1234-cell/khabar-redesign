@@ -60,7 +60,10 @@ binding = "AI"
 #                   Vercel Hobby caps at 2, this Worker isn't capped the
 #                   same way.
 [triggers]
-crons = ["0 1 * * *", "0 0 * * SUN", "0 */3 * * *"]
+#   "0 */6 * * *"  -- every 6 hours: [GHUMTI] Ghumti AI writes one road
+#                   bulletin per area from recent reader reports
+#                   (runGhumtiBulletins in src/routes/ghumti.ts).
+crons = ["0 1 * * *", "0 0 * * SUN", "0 */3 * * *", "0 */6 * * *"]
 
 # api.khabardarjeeling.in used to be Appwrite's own custom domain (a CNAME
 # to nyc.cloud.appwrite.io) -- the one thing lib/appwrite.ts's `endpoint`

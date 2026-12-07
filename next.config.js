@@ -39,6 +39,8 @@ const nextConfig = {
       { source: '/patro/:ym', destination: '/calendar/:ym', permanent: true },
       { source: '/app', destination: '/apps', permanent: true },
       { source: '/app/:slug', destination: '/apps/:slug', permanent: true },
+      // The road status page became Ghumti (owner, 2026-12-07).
+      { source: '/road-status', destination: '/ghumti', permanent: true },
     ];
   },
 };

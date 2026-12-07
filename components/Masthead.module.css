@@ -63,3 +63,7 @@
   .utilityLinks .hideMd { display: none; }
   .search { width: 190px; }
 }
+
+/* Ghumti: anyone can report a road problem from every page. */
+.reportRoad { background: #c41e3a; color: #fff !important; border-radius: 999px; padding: 5px 12px; margin: 0 4px; font-weight: 800; }
+.reportRoad:hover { background: #a3172f; }

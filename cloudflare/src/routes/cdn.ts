@@ -94,6 +94,10 @@ cdn.post('/articles', async (c) => {
 // boundary -- this is public contest content either way.
 cdn.get('/bhasa-diwas/:key', (c) => serve(c, c.env.IMAGES, 'bhasa-diwas/' + c.req.param('key')));
 
+// GET /cdn/ghumti/{uuid}.{ext} -- photos attached to public Ghumti road
+// reports (POST /ghumti/reports writes them under ghumti/ in IMAGES).
+cdn.get('/ghumti/:key', (c) => serve(c, c.env.IMAGES, 'ghumti/' + c.req.param('key')));
+
 // POST /cdn/bhasa-diwas — multipart/form-data, field name "file". Week 40
 // of the Cloudflare migration: photo-category Bhasa Diwas submissions
 // used to upload to a separate Appwrite Storage bucket
