@@ -55,6 +55,9 @@ const LIVE_HOURS = 48;
 const BULLETIN_LOOKBACK_HOURS = 24;
 const FLAGS_TO_HIDE = 3;
 const REPORTS_PER_DAY = 10;
+// Many phones can share one mobile-network IP, so the app's per-IP cap is looser;
+// each install is still held to REPORTS_PER_DAY.
+const APP_REPORTS_PER_IP_PER_DAY = 40;
 const QUESTIONS_PER_DAY = 80; // chat messages per IP per day
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -137,12 +140,20 @@ ghumti.get('/reports', async (c) => {
 });
 
 ghumti.post('/reports', async (c) => {
-  if (!c.env.TURNSTILE_SECRET) {
+  // The Ghumti Android app can't show the website's Turnstile check, so it
+  // identifies itself (X-Ghumti-Client: android) with a random per-install
+  // deviceId instead, and gets its own per-device limit on top of the
+  // per-IP one. Everything else (validation, honeypot, flags, expiry,
+  // admin hiding) is the same for both.
+  const fromApp = c.req.header('X-Ghumti-Client') === 'android';
+  if (!fromApp && !c.env.TURNSTILE_SECRET) {
     console.error('ghumti: TURNSTILE_SECRET is not set');
     return c.json({ error: 'Reporting is not available right now. Please try again later.' }, 503);
   }
   const form = await c.req.formData().catch(() => null);
   if (!form) return c.json({ error: 'Invalid form' }, 400);
+  const deviceId = clean(form.get('deviceId'), 64);
+  if (fromApp && !/^[0-9a-f-]{16,64}$/i.test(deviceId)) return c.json({ error: 'Please update the Ghumti app and try again.' }, 400);
 
   // Bots that fill the hidden field get a quiet success and nothing is stored.
   if (clean(form.get('website'), 200)) return c.json({ ok: true, id: crypto.randomUUID() });
@@ -166,7 +177,7 @@ ghumti.post('/reports', async (c) => {
   }
 
   const ip = c.req.header('CF-Connecting-IP') || null;
-  if (!(await turnstileOk(c.env.TURNSTILE_SECRET, String(form.get('cf-turnstile-response') || ''), ip))) {
+  if (!fromApp && !(await turnstileOk(c.env.TURNSTILE_SECRET!, String(form.get('cf-turnstile-response') || ''), ip))) {
     return c.json({ error: 'Please complete the security check and try again.' }, 400);
   }
 
@@ -180,7 +191,10 @@ ghumti.post('/reports', async (c) => {
     photo = { key: `${crypto.randomUUID()}.${img.ext}`, bytes, type: img.type };
   }
 
-  if (!(await takeLimit(c.env, ip, 'report', REPORTS_PER_DAY))) {
+  const limited = fromApp
+    ? !(await takeLimit(c.env, 'device:' + deviceId, 'report', REPORTS_PER_DAY)) || !(await takeLimit(c.env, ip, 'appreport', APP_REPORTS_PER_IP_PER_DAY))
+    : !(await takeLimit(c.env, ip, 'report', REPORTS_PER_DAY));
+  if (limited) {
     return c.json({ error: 'You have sent several reports today. Thank you! Please try again tomorrow.' }, 429);
   }
 

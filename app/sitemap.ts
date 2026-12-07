@@ -77,6 +77,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...allMonths().map((m) => ({ url: SITE + '/calendar/' + ymSlug(m.year, m.month), lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.5 })),
     { url: SITE + '/ghumti', lastModified: new Date(), changeFrequency: 'hourly' as const, priority: 0.7 },
     { url: SITE + '/ghumti/report', lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.4 },
+    { url: SITE + '/ghumti/privacy', lastModified: new Date(), changeFrequency: 'yearly' as const, priority: 0.2 },
     { url: SITE + '/apps', lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.5 },
     { url: SITE + '/bring-anmol-home', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.7 },
     { url: SITE + '/play/simon-speed', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.5 },
