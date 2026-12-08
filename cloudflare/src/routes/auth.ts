@@ -223,6 +223,25 @@ auth.get('/admin/moderation-log', async (c) => {
   return c.json({ documents: results || [] });
 });
 
+// GET /auth/admin/account-stats -- admin only. Registered account totals
+// for the admin analytics dashboard (counts only, no personal data).
+auth.get('/admin/account-stats', async (c) => {
+  const admin = await verifyUser(c.req.raw, c.env);
+  if (!isAdmin(admin)) return c.json({ error: 'Admin access required' }, 403);
+  const row = await c.env.DB.prepare(
+    `SELECT
+       COUNT(*) AS total,
+       SUM(CASE WHEN created_at >= datetime('now', '-30 days') THEN 1 ELSE 0 END) AS last30,
+       SUM(CASE WHEN created_at >= datetime('now', '-1 day') THEN 1 ELSE 0 END) AS last24h
+     FROM users`
+  ).first<any>();
+  return c.json({
+    totalAccounts: row?.total || 0,
+    newAccounts30d: row?.last30 || 0,
+    newAccounts24h: row?.last24h || 0,
+  });
+});
+
 // POST /auth/login  { email, password }
 auth.post('/login', async (c) => {
   const body = await c.req.json().catch(() => null);

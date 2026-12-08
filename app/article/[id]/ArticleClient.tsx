@@ -436,8 +436,10 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
 
   useEffect(() => {
     if (!id) return;
+    // Aborted on cleanup so a reader who leaves (or a re-run when the login
+    // state resolves) doesn't count; the tracker also dedupes per browser.
+    const viewCtrl = new AbortController();
     async function load() {
-      trackPageView(id, user?.$id);
       let data: any = null;
       try {
         let res = await fetch(WORKER_URL + '/articles/' + encodeURIComponent(id));
@@ -452,9 +454,10 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
       } catch {}
       if (data) {
         setArticle(data);
-        // Fire-and-forget, using the resolved doc id (the route param can
-        // be a slug, and the view-count endpoint only matches on id).
-        fetch(WORKER_URL + '/articles/' + data.$id + '/views', { method: 'PATCH' }).catch(() => {});
+        // Real-person view: counted after 3s visible, bot-filtered; the
+        // track route also bumps the lifetime views counter by doc id
+        // (the route param can be a slug, the counter matches on id).
+        trackPageView(id, user?.$id, data.$id, viewCtrl.signal);
         // Server already rendered related stories for this article.
         if (data.genre && initialRelated.length === 0) {
           try {
@@ -499,6 +502,7 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
       }
     }
     load();
+    return () => viewCtrl.abort();
   }, [id, user]);
 
   useEffect(() => {

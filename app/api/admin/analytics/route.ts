@@ -17,6 +17,54 @@ async function fetchAllArticles(): Promise<any[]> {
   return data.documents || [];
 }
 
+// Registered-account totals from the Worker's users table (admin-gated
+// there too, so the caller's own admin token is forwarded).
+async function fetchAccountStats(jwt: string): Promise<{ totalAccounts: number; newAccounts30d: number; newAccounts24h: number } | null> {
+  try {
+    const res = await fetch(`${WORKER_URL}/auth/admin/account-stats`, {
+      headers: { Authorization: 'Bearer ' + jwt },
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+// Behavioural bot filter for stored events. New events are already
+// filtered at write time (lib/analyticsTracker.ts + /api/analytics/track),
+// but older rows were recorded without any checks and without a
+// user-agent, so they're judged by behaviour instead: no real reader
+// opens 60+ articles in one day, or 10+ within a single minute.
+const MAX_VIEWS_PER_DAY = 60;
+const BURST_WINDOW_MS = 60 * 1000;
+const MAX_VIEWS_PER_BURST = 10;
+
+function findBotVisitors(viewEvents: any[]): Set<string> {
+  const byVisitor = new Map<string, number[]>();
+  for (const e of viewEvents) {
+    const ts = new Date(e.timestamp).getTime();
+    if (!byVisitor.has(e.visitorId)) byVisitor.set(e.visitorId, []);
+    byVisitor.get(e.visitorId)!.push(ts);
+  }
+  const bots = new Set<string>();
+  for (const [visitorId, times] of byVisitor) {
+    times.sort((a, b) => a - b);
+    const perDay = new Map<string, number>();
+    for (const t of times) {
+      const k = new Date(t).toISOString().slice(0, 10);
+      perDay.set(k, (perDay.get(k) || 0) + 1);
+    }
+    if (Math.max(...perDay.values()) >= MAX_VIEWS_PER_DAY) { bots.add(visitorId); continue; }
+    for (let i = 0, j = 0; j < times.length; j++) {
+      while (times[j] - times[i] > BURST_WINDOW_MS) i++;
+      if (j - i + 1 >= MAX_VIEWS_PER_BURST) { bots.add(visitorId); break; }
+    }
+  }
+  return bots;
+}
+
 function dayKeyUTC(iso: string): string {
   return iso.slice(0, 10); // YYYY-MM-DD, fine for both $createdAt and our own ISO timestamps
 }
@@ -34,15 +82,20 @@ export async function GET(req: NextRequest) {
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const thirtyDaysAgoIso = thirtyDaysAgo.toISOString();
 
-    const [events, articles] = await Promise.all([
+    const [events, articles, accountStats] = await Promise.all([
       fetchEventsSince(thirtyDaysAgoIso).catch((err) => {
         console.error('analytics: failed to load events', err);
         return [] as any[];
       }),
       fetchAllArticles(),
+      fetchAccountStats(jwt!),
     ]);
 
-    const viewEvents = events.filter((e) => e.eventType === 'view' && e.visitorId);
+    const allViewEvents = events.filter((e) => e.eventType === 'view' && e.visitorId);
+    const botVisitors = findBotVisitors(allViewEvents);
+    // Everything below is computed from real-person views only.
+    const viewEvents = allViewEvents.filter((e) => !botVisitors.has(e.visitorId));
+    const botEventsFiltered = allViewEvents.length - viewEvents.length;
 
     // MAU / DAU: unique visitor ids, not Appwrite user ids — most readers
     // aren't logged in, so this reflects actual traffic instead of just
@@ -151,6 +204,15 @@ export async function GET(req: NextRequest) {
       topArticles,
       trend,
       trackedEventCount: events.length,
+      realViews30d: viewEvents.length,
+      realViewsToday: viewEvents.filter((e) => dayKeyUTC(e.timestamp) === todayKey).length,
+      botVisitorsFiltered: botVisitors.size,
+      botEventsFiltered,
+      // Account totals come from the Worker; null if that endpoint isn't
+      // deployed yet or is unreachable (the dashboard shows "—").
+      totalAccounts: accountStats?.totalAccounts ?? null,
+      newAccounts30d: accountStats?.newAccounts30d ?? null,
+      newAccounts24h: accountStats?.newAccounts24h ?? null,
       generatedAt: now.toISOString(),
     });
   } catch (error) {

@@ -23,6 +23,13 @@ interface AnalyticsData {
   topArticles: { articleId: string; title: string; author: string; viewsThisMonth: number; lifetimeViews: number }[];
   trend: { date: string; uniqueUsers: number }[];
   trackedEventCount: number;
+  realViews30d: number;
+  realViewsToday: number;
+  botVisitorsFiltered: number;
+  botEventsFiltered: number;
+  totalAccounts: number | null;
+  newAccounts30d: number | null;
+  newAccounts24h: number | null;
   generatedAt: string;
 }
 
@@ -135,7 +142,7 @@ export default function AdminAnalyticsPage() {
             <Link href="/admin" style={{ fontSize: '12px', color: '#737373', textDecoration: 'none' }}>← Back to Admin</Link>
             <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '4px 0 0' }}>Engagement Analytics</h1>
             <p style={{ fontSize: '13px', color: '#737373', marginTop: '6px', maxWidth: '560px' }}>
-              MAU/DAU and session time are measured from tracked page views only — since tracking just went live, these will fill in over the coming days rather than show history.
+              Real people only: crawlers, link previews and automated browsers are filtered out, a view counts after 3 seconds on the page, and repeat opens of the same article within 30 minutes count once. Older data is cleaned by behaviour (60+ views a day or 10+ a minute = bot).
             </p>
           </div>
           {data && <div style={{ fontSize: '12px', color: '#737373' }}>Updated {new Date(data.generatedAt).toLocaleString()}</div>}
@@ -147,9 +154,16 @@ export default function AdminAnalyticsPage() {
         {data && (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '14px', marginBottom: '28px' }}>
-              <StatCard label="MAU (30d)" value={data.mau} sub="unique visitors" />
-              <StatCard label="DAU (today)" value={data.dau} sub="unique visitors" />
-              <StatCard label="Avg Session" value={data.avgSessionMinutes + ' min'} sub={data.trackedEventCount + ' events tracked'} />
+              <StatCard
+                label="Total Accounts"
+                value={data.totalAccounts == null ? '—' : data.totalAccounts.toLocaleString()}
+                sub={data.totalAccounts == null ? 'Worker update pending' : `+${data.newAccounts30d ?? 0} in 30 days · +${data.newAccounts24h ?? 0} today`}
+              />
+              <StatCard label="MAU (30d)" value={data.mau.toLocaleString()} sub="real unique visitors" />
+              <StatCard label="DAU (today)" value={data.dau.toLocaleString()} sub="real unique visitors" />
+              <StatCard label="Real Views (30d)" value={data.realViews30d.toLocaleString()} sub={data.realViewsToday.toLocaleString() + ' today'} />
+              <StatCard label="Bots Filtered" value={data.botVisitorsFiltered.toLocaleString()} sub={data.botEventsFiltered.toLocaleString() + ' bot views removed'} />
+              <StatCard label="Avg Session" value={data.avgSessionMinutes + ' min'} sub="real visitors" />
               <StatCard label="Total Articles" value={data.totalArticles} sub="published" />
               <StatCard label="Articles This Month" value={data.articlesThisMonth} sub="last 30 days" />
               <StatCard label="Total Contributors" value={data.totalContributors} sub="unique authors" />
@@ -158,7 +172,7 @@ export default function AdminAnalyticsPage() {
 
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '20px', marginBottom: '24px' }}>
               <div style={cardStyle}>
-                <div style={sectionLabelStyle}>7-Day Traffic Trend</div>
+                <div style={sectionLabelStyle}>7-Day Traffic Trend (real visitors)</div>
                 <div style={{ height: '260px' }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={data.trend} margin={{ top: 5, right: 10, bottom: 0, left: -20 }}>
@@ -168,7 +182,7 @@ export default function AdminAnalyticsPage() {
                       <Tooltip
                         contentStyle={{ background: '#171717', border: '1px solid #333', borderRadius: 8, color: '#fff' }}
                         labelFormatter={(label) => fmtDateLabel(String(label))}
-                        formatter={(v) => [String(v), 'Unique users']}
+                        formatter={(v) => [String(v), 'Real visitors']}
                       />
                       <Line type="monotone" dataKey="uniqueUsers" stroke="#f5c518" strokeWidth={2} dot={{ r: 3 }} />
                     </LineChart>
