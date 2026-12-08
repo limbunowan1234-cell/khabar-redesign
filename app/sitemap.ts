@@ -81,6 +81,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: SITE + '/apps', lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.5 },
     { url: SITE + '/bring-anmol-home', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.7 },
     { url: SITE + '/play/simon-speed', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.5 },
+    { url: SITE + '/play/ashylum', lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.5 },
     { url: SITE + '/about', lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.4 },
     { url: SITE + '/contact', lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.3 },
   ];

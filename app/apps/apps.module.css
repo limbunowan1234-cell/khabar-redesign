@@ -73,7 +73,8 @@
 
 /* ── Layout shell ────────────────────────────────────────────────────── */
 .shell { max-width: 1120px; margin: 0 auto; padding: 0 20px 56px; }
-.pull { margin-top: -50px; }
+.pull { margin-top: -50px; position: relative; }
+.afterBanner { margin-top: 22px; }
 
 /* ── Section headings ────────────────────────────────────────────────── */
 .sectionHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 34px 0 14px; }

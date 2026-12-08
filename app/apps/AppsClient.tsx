@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import styles from './apps.module.css';
 import AppCard, { AppIcon, RatingBadge, blurb } from './AppCard';
+import AshylumBanner from './AshylumBanner';
 import {
   DOWNLOAD_CATEGORIES, appHref, categoryMeta, formatCount, imageUrl, primaryAction, type DownloadItem,
 } from '@/lib/downloadCategories';
@@ -125,8 +126,11 @@ export default function AppsClient({ items }: { items: DownloadItem[] }) {
       </section>
 
       <div className={styles.shell}>
+        <div className={styles.pull}>
+          <AshylumBanner />
+        </div>
         {items.length === 0 ? (
-          <div className={`${styles.empty} ${styles.pull}`}>
+          <div className={`${styles.empty} ${styles.afterBanner}`}>
             <span className={styles.emptyEmoji}>📱</span>
             <strong style={{ display: 'block', fontSize: '18px', color: 'var(--ap-text)', marginBottom: '6px' }}>The store is opening soon</strong>
             Be the first to put your app here.
@@ -137,7 +141,7 @@ export default function AppsClient({ items }: { items: DownloadItem[] }) {
         ) : (
           <>
             {!filtering && spotlight.length > 0 && (
-              <div className={styles.pull}>
+              <div className={styles.afterBanner}>
                 <div className={styles.rail}>
                   {spotlight.map((item) => <FeaturedCard key={item.$id} item={item} />)}
                 </div>
