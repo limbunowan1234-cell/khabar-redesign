@@ -34,6 +34,9 @@ export default function DailyUpdatesPosterClient({ darjeelingArticles, otherDist
   const [downloading, setDownloading] = useState(false);
   const [downloadFormat, setDownloadFormat] = useState<'image' | 'pdf' | null>(null);
   const [status, setStatus] = useState('');
+  // Generated status images, kept so they can be shared/saved together and
+  // previewed on the page (long-press to save is the last-resort fallback).
+  const [statusFiles, setStatusFiles] = useState<{ file: File; url: string }[]>([]);
 
   const selectedDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const year = new Date().getFullYear();
@@ -60,6 +63,7 @@ export default function DailyUpdatesPosterClient({ darjeelingArticles, otherDist
       const html2canvas = (await import('html2canvas')).default;
       const slides = Array.from(root.querySelectorAll<HTMLElement>('[data-slide]'));
       const fileDate = selectedDate.replace(/\s+/g, '-');
+      const generated: { file: File; url: string }[] = [];
 
       for (let i = 0; i < slides.length; i++) {
         const slide = slides[i];
@@ -80,25 +84,44 @@ export default function DailyUpdatesPosterClient({ darjeelingArticles, otherDist
         });
         const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
         if (!blob) throw new Error('Canvas export failed');
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `KhabarDarjeeling-Status-${fileDate}-${i + 1}.png`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-        // Small gap so browsers don't swallow back-to-back downloads.
-        await new Promise((r) => setTimeout(r, 500));
+        const name = `KhabarDarjeeling-Status-${fileDate}-${i + 1}.png`;
+        generated.push({ file: new File([blob], name, { type: 'image/png' }), url: URL.createObjectURL(blob) });
       }
-      setStatus(`${slides.length} status images downloaded!`);
+
+      statusFiles.forEach((f) => URL.revokeObjectURL(f.url));
+      setStatusFiles(generated);
+
+      // Phones (iPhone especially) only allow one download per tap, so
+      // where the share sheet can take files we stop here and let the user
+      // tap "Save / Share all 3" — that fresh tap is what lets the share
+      // sheet open. Desktops get the three files downloaded directly.
+      if (canShareFiles(generated.map((g) => g.file))) {
+        setStatus('3 images ready — tap "Save / Share all 3" below');
+      } else {
+        for (const g of generated) {
+          triggerDownload(g.url, g.file.name);
+          await new Promise((r) => setTimeout(r, 500));
+        }
+        setStatus(`${generated.length} status images downloaded!`);
+      }
     } catch (err) {
       console.error('Status download failed:', err);
       setStatus('Download failed — try again.');
     }
     setDownloading(false);
     setDownloadFormat(null);
-    setTimeout(() => setStatus(''), 4000);
+  }
+
+  async function shareStatusFiles() {
+    const files = statusFiles.map((f) => f.file);
+    try {
+      await navigator.share({ files, title: 'Khabar Darjeeling Daily Updates' });
+      setStatus('Shared!');
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return; // user closed the share sheet
+      console.error('Share failed:', err);
+      setStatus('Share didn\u2019t open — long-press each image below to save it.');
+    }
   }
 
   async function downloadPoster(format: 'image' | 'pdf') {
@@ -152,6 +175,11 @@ export default function DailyUpdatesPosterClient({ darjeelingArticles, otherDist
         .du-controls-btns { display: flex; gap: 10px; flex-wrap: wrap; }
         .du-btn { display: flex; align-items: center; gap: 8px; padding: 10px 18px; color: white; font-weight: 700; font-size: 14px; border: none; border-radius: 8px; }
         .du-poster-wrap { max-width: 900px; margin: 0 auto; }
+        .du-ready { max-width: 900px; margin: 0 auto 24px; background: white; padding: 16px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); border-left: 4px solid #16a34a; }
+        .du-ready-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; font-size: 15px; color: #1f2937; }
+        .du-ready-hint { font-size: 13px; color: #4b5563; margin: 10px 0 12px; line-height: 1.5; }
+        .du-ready-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .du-ready-grid img { width: 100%; display: block; border-radius: 6px; border: 1px solid #e5e7eb; -webkit-touch-callout: default; }
         .du-header { background-color: white; border-bottom: 4px solid #f59e0b; padding: 44px 32px; text-align: center; }
         .du-title { font-size: 46px; font-weight: 900; letter-spacing: -1px; color: #1f2937; margin: 0 0 12px; }
         .du-subtitle { color: #4b5563; font-size: 17px; margin: 0 0 18px; }
@@ -214,6 +242,31 @@ export default function DailyUpdatesPosterClient({ darjeelingArticles, otherDist
         </div>
         <span style={{ fontSize: '13px', color: '#4b5563' }}>{status || '3 status images (9:16) or a full PDF poster'}</span>
       </div>
+
+      {statusFiles.length > 0 && (
+        <div className="du-ready">
+          <div className="du-ready-top">
+            <strong>✅ {statusFiles.length} status images ready</strong>
+            {canShareFiles(statusFiles.map((f) => f.file)) ? (
+              <button className="du-btn" style={{ backgroundColor: '#16a34a', cursor: 'pointer' }} onClick={shareStatusFiles}>
+                📲 Save / Share all {statusFiles.length}
+              </button>
+            ) : (
+              <button className="du-btn" style={{ backgroundColor: '#d97706', cursor: 'pointer' }} onClick={() => statusFiles.forEach((f, i) => setTimeout(() => triggerDownload(f.url, f.file.name), i * 500))}>
+                ⬇️ Download again
+              </button>
+            )}
+          </div>
+          <p className="du-ready-hint">On iPhone, tap <b>Save / Share</b> and choose <b>Save {statusFiles.length} Images</b> (goes to Photos) or WhatsApp. You can also long-press any image below to save it.</p>
+          <div className="du-ready-grid">
+            {statusFiles.map((f, i) => (
+              <a key={f.url} href={f.url} download={f.file.name} target="_blank" rel="noopener">
+                <img src={f.url} alt={`Status image ${i + 1}`} />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Poster */}
       <div className="du-poster-wrap">
@@ -331,6 +384,23 @@ function NewsColumn({ title, articles }: { title: string; articles: any[] }) {
       </div>
     </div>
   );
+}
+
+function canShareFiles(files: File[]): boolean {
+  try {
+    return typeof navigator !== 'undefined' && !!navigator.canShare && navigator.canShare({ files });
+  } catch {
+    return false;
+  }
+}
+
+function triggerDownload(url: string, name: string) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
 
 // ---------------------------------------------------------------------------
