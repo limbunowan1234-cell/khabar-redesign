@@ -8,15 +8,15 @@ export default function AshylumBanner() {
     <Link href="/play/ashylum" className={`${styles.banner} ${bebas.variable}`} aria-label="Ashylum: play the free practice games">
       <span className={styles.glow} aria-hidden="true" />
       <div className={styles.text}>
-        <span className={styles.kicker}>New · Free practice</span>
+        <span className={styles.kicker}>Free · Play with friends</span>
         <span className={styles.logo} aria-hidden="true">
           <span className={styles.gold}>ASHY</span><span className={styles.red}>LUM</span>
         </span>
-        <span className={styles.tag}>A game of survival, memory &amp; friendship</span>
+        <span className={styles.tag}>A game of survival, logic &amp; betrayal</span>
         <span className={styles.chips} aria-hidden="true">
-          <span>🧠 Memory Vault</span>
-          <span>🕯️ Last Light</span>
-          <span>🤝 Trust Ledger</span>
+          <span>🔐 Cipher Lock</span>
+          <span>🩸 Blood Auction</span>
+          <span>🗡️ Traitor’s Table</span>
         </span>
       </div>
       <span className={styles.cta}>Play free →</span>

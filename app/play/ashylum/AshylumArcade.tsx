@@ -1,44 +1,61 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import styles from './ashylum.module.css';
 import { bebas } from '@/lib/ashylumFont';
+import {
+  BOTS, CUT_AFTER, MOVE_TIMEOUT_MS, PAY, ROUNDS, opponentOf, resolveRound, soloTable, standings, submitMove, tierOf, viewFor,
+  type Move, type TableState, type TableView,
+} from '@/lib/traitorsTable';
 
-type GameId = 'memory' | 'light' | 'trust';
+type GameId = 'cipher' | 'auction' | 'traitor';
 type Lang = 'en' | 'hi';
 type Tier = 'leader' | 'survived' | 'ashylum' | 'out';
 interface Result { game: GameId; score: number; tier: Tier; detail: string; isBest: boolean }
+type EndFn = (score: number, tier: Tier, detail: string) => void;
 
-const BEST_KEY = 'ashylum-practice-best';
+const BEST_KEY = 'ashylum-practice-best-v2';
 
-// Event-time randomness lives outside components so render stays pure.
+// Randomness lives outside components so render stays pure.
 const randInt = (n: number) => Math.floor(Math.random() * n);
+const rand = () => Math.random();
+function shuffle<T>(a: T[]): T[] {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = randInt(i + 1);
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+}
+const L = (lang: Lang, en: string, hi: string) => (lang === 'en' ? en : hi);
 
 const T = {
   en: {
-    tagline: 'A game of survival, memory & friendship.',
-    sub: 'Practise free before the 5-day season opens. No login, no votes — only results.',
+    tagline: 'A game of survival, logic & betrayal.',
+    sub: 'Three hard trials. Free, no login, no votes — only results. Most players are eliminated on their first try.',
     choose: 'Choose your trial',
     best: 'Best',
-    play: 'Play',
+    play: 'Enter',
     again: 'Play again',
     back: 'All games',
-    share: 'Share score',
+    share: 'Share result',
+    rules: 'Rules',
     season: 'The full 5-day season is coming',
     seasonText: '24 players. A Main Match every day. The bottom fall into the Ashylum. The Day Leader brings one back. Practise now and be ready.',
     tiers: { leader: 'Day Leader', survived: 'Survived', ashylum: 'Into the Ashylum', out: 'Eliminated' } as Record<Tier, string>,
     newBest: 'New personal best',
   },
   hi: {
-    tagline: 'अस्तित्व, स्मृति और दोस्ती का खेल।',
-    sub: '5 दिन का सीज़न शुरू होने से पहले मुफ़्त अभ्यास करें। न लॉगिन, न वोट — सिर्फ़ नतीजे।',
+    tagline: 'अस्तित्व, तर्क और विश्वासघात का खेल।',
+    sub: 'तीन कठिन परीक्षाएँ। मुफ़्त, न लॉगिन, न वोट — सिर्फ़ नतीजे। ज़्यादातर खिलाड़ी पहली बार में बाहर हो जाते हैं।',
     choose: 'अपनी परीक्षा चुनें',
     best: 'सर्वश्रेष्ठ',
-    play: 'खेलें',
+    play: 'प्रवेश',
     again: 'फिर खेलें',
     back: 'सभी खेल',
-    share: 'स्कोर साझा करें',
+    share: 'नतीजा साझा करें',
+    rules: 'नियम',
     season: 'पूरा 5-दिन का सीज़न आ रहा है',
     seasonText: '24 खिलाड़ी। हर दिन मुख्य मुकाबला। नीचे वाले ऐशाइलम में गिरते हैं। दिन का नेता एक को वापस लाता है। अभी अभ्यास करें।',
     tiers: { leader: 'दिन का नेता', survived: 'बच गए', ashylum: 'ऐशाइलम में', out: 'बाहर' } as Record<Tier, string>,
@@ -46,55 +63,111 @@ const T = {
   },
 };
 
-const GAMES: { id: GameId; icon: string; name: string; skill: { en: string; hi: string }; blurb: { en: string; hi: string }; unit: string }[] = [
+const GAMES: {
+  id: GameId; icon: string; name: string; dark?: boolean; unit: string;
+  skill: { en: string; hi: string }; blurb: { en: string; hi: string };
+  rules: { en: string[]; hi: string[] };
+}[] = [
   {
-    id: 'memory',
-    icon: '🧠',
-    name: 'Memory Vault',
-    skill: { en: 'Memory', hi: 'स्मृति' },
-    blurb: { en: 'A grid flashes once. Rebuild it. Each level adds a tile. Three lives.', hi: 'ग्रिड एक बार चमकेगा। उसे दोबारा बनाएँ। तीन जीवन।' },
-    unit: 'levels',
+    id: 'cipher',
+    icon: '🔐',
+    name: 'Cipher Lock',
+    unit: 'pts',
+    skill: { en: 'Logic · Hard', hi: 'तर्क · कठिन' },
+    blurb: { en: 'Three locks, one clock. Deduce each hidden code from ● and ○ clues before time or tries run out.', hi: 'तीन ताले, एक घड़ी। ● और ○ संकेतों से छिपा कोड निकालें।' },
+    rules: {
+      en: [
+        'Each lock hides a code of different digits (no repeats).',
+        '● = right digit, right place. ○ = right digit, wrong place. You are not told which digit.',
+        'Lock I: 4 digits from 1–6, 8 tries. Lock II: 4 from 1–7, 7 tries. Lock III: 5 from 1–8, 8 tries.',
+        'One 5-minute clock for all three. Tap ✕ mode to cross out digits on the keypad.',
+        '3 locks = Day Leader · 2 = Survived · 1 = Ashylum · 0 = Eliminated.',
+      ],
+      hi: [
+        'हर ताले में अलग-अलग अंकों का कोड है (दोहराव नहीं)।',
+        '● = सही अंक, सही जगह। ○ = सही अंक, ग़लत जगह।',
+        'ताला I: 1–6 से 4 अंक, 8 प्रयास। II: 1–7 से 4, 7 प्रयास। III: 1–8 से 5, 8 प्रयास।',
+        'तीनों के लिए एक 5 मिनट की घड़ी।',
+        '3 ताले = दिन का नेता · 2 = बच गए · 1 = ऐशाइलम · 0 = बाहर।',
+      ],
+    },
   },
   {
-    id: 'light',
-    icon: '🕯️',
-    name: 'Last Light',
-    skill: { en: 'Survival', hi: 'अस्तित्व' },
-    blurb: { en: 'The Ashylum trial. A sequence grows and speeds up until you break. One mistake ends it.', hi: 'क्रम बढ़ता और तेज़ होता है। एक ग़लती और खेल ख़त्म।' },
-    unit: 'steps',
+    id: 'auction',
+    icon: '🩸',
+    name: 'Blood Auction',
+    dark: true,
+    unit: 'pts',
+    skill: { en: 'Strategy · Brutal', hi: 'रणनीति · क्रूर' },
+    blurb: { en: '100 chips, 8 lots, 4 rivals. The top two bidders both pay. Cursed lots punish the cheapest. Outbid without going broke.', hi: '100 चिप्स, 8 लॉट, 4 प्रतिद्वंद्वी। शीर्ष दो बोली लगाने वाले दोनों चुकाते हैं।' },
+    rules: {
+      en: [
+        'Everyone starts with 100 chips. Leftover chips are worth nothing — only points count (chips break ties).',
+        'Normal lot: highest sealed bid wins the points. The winner AND the runner-up both pay their bids.',
+        'A tie for highest means nobody wins — and all tied bidders still pay.',
+        '☠ Cursed lot (−8): everyone pays their bid, and the lowest bidder takes the curse.',
+        'You see every lot left and every rival’s chips. Finish 1st to lead, 2nd survives, 3rd falls to the Ashylum.',
+      ],
+      hi: [
+        'सबके पास 100 चिप्स। बची चिप्स का कोई मूल्य नहीं — सिर्फ़ अंक गिने जाते हैं।',
+        'सामान्य लॉट: सबसे ऊँची बोली जीतती है। विजेता और दूसरे स्थान वाला दोनों भुगतान करते हैं।',
+        'सबसे ऊँची बोली बराबर हो तो कोई नहीं जीतता — फिर भी सब भुगतान करते हैं।',
+        '☠ शापित लॉट (−8): सब भुगतान करते हैं, सबसे कम बोली वाले को शाप मिलता है।',
+        'पहला = नेता, दूसरा = बच गए, तीसरा = ऐशाइलम।',
+      ],
+    },
   },
   {
-    id: 'trust',
-    icon: '🤝',
-    name: 'Trust Ledger',
-    skill: { en: 'Friendship', hi: 'दोस्ती' },
-    blurb: { en: 'Five contestants, eight rounds. Trust or betray. Read who is a real friend — the bottom two go home.', hi: 'पाँच प्रतियोगी, आठ राउंड। भरोसा या धोखा। असली दोस्त पहचानें।' },
-    unit: 'points',
+    id: 'traitor',
+    icon: '🗡️',
+    name: "Traitor's Table",
+    unit: 'pts',
+    skill: { en: 'Social · Ruthless', hi: 'सामाजिक · निर्मम' },
+    blurb: { en: 'Seven players, ten rounds, one cut. Everyone talks. Some lie. Read the table before it reads you.', hi: 'सात खिलाड़ी, दस राउंड, एक कटौती। सब बोलते हैं। कुछ झूठ बोलते हैं।' },
+    rules: {
+      en: [
+        'Each round you are paired with a rival. Both choose Trust or Betray in secret.',
+        'Both trust: +3 each. Betray a truster: +5 for you, −2 for them. Both betray: −2 each.',
+        'Before you choose, your rival tells you what they will do. Some are honest. Some are not.',
+        'Every move is public. Each rival has a hidden personality — learn them.',
+        'After round 5 the lowest player is cut. After round 10: 1st leads, 2nd–3rd survive, 4th falls to the Ashylum.',
+      ],
+      hi: [
+        'हर राउंड आप एक प्रतिद्वंद्वी के साथ जोड़े जाते हैं। दोनों गुप्त रूप से भरोसा या धोखा चुनते हैं।',
+        'दोनों भरोसा: +3। भरोसे वाले को धोखा: आपको +5, उन्हें −2। दोनों धोखा: −2।',
+        'चुनने से पहले प्रतिद्वंद्वी बताता है कि वह क्या करेगा। कुछ सच बोलते हैं, कुछ नहीं।',
+        'हर चाल सार्वजनिक है। हर प्रतिद्वंद्वी का छिपा व्यक्तित्व है।',
+        'राउंड 5 के बाद सबसे नीचे वाला बाहर। अंत में: 1 = नेता, 2–3 = बच गए, 4 = ऐशाइलम।',
+      ],
+    },
   },
 ];
-
-function tierFor(game: GameId, score: number, rank?: number): Tier {
-  if (game === 'trust') return rank === 1 ? 'leader' : rank! <= 3 ? 'survived' : rank === 4 ? 'ashylum' : 'out';
-  const [a, b, c] = game === 'memory' ? [3, 6, 9] : [5, 8, 11];
-  return score >= c ? 'leader' : score >= b ? 'survived' : score >= a ? 'ashylum' : 'out';
-}
 
 function buzz(pattern: number | number[]) {
   if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(pattern);
 }
 
+const rankTier = (rank: number, leader: number, survive: number, ashylum: number): Tier =>
+  rank <= leader ? 'leader' : rank <= survive ? 'survived' : rank <= ashylum ? 'ashylum' : 'out';
+
 export default function AshylumArcade() {
   const [lang, setLang] = useState<Lang>('en');
-  const [view, setView] = useState<'menu' | GameId>('menu');
-  const [best, setBest] = useState<Record<GameId, number>>({ memory: 0, light: 0, trust: 0 });
+  const [view, setView] = useState<'menu' | 'friends' | GameId>('menu');
+  const [roomCode, setRoomCode] = useState('');
+  const [best, setBest] = useState<Record<GameId, number>>({ cipher: 0, auction: 0, traitor: 0 });
   const [result, setResult] = useState<Result | null>(null);
   const [round, setRound] = useState(0); // remount key so "Play again" starts fresh
+  const [showRules, setShowRules] = useState(true);
   const t = T[lang];
 
-  // Read saved bests after hydration (localStorage is browser-only).
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       try {
+        const room = new URLSearchParams(window.location.search).get('room');
+        if (room && /^[A-Za-z0-9]{6}$/.test(room)) {
+          setRoomCode(room.toUpperCase());
+          setView('friends');
+        }
         const saved = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
         setBest((b) => ({ ...b, ...saved }));
       } catch {
@@ -105,20 +178,22 @@ export default function AshylumArcade() {
   }, []);
 
   const finish = useCallback(
-    (game: GameId, score: number, detail: string, rank?: number) => {
+    (game: GameId, score: number, tier: Tier, detail: string) => {
       const isBest = score > (best[game] || 0);
       if (isBest) {
         const next = { ...best, [game]: score };
         setBest(next);
         try { localStorage.setItem(BEST_KEY, JSON.stringify(next)); } catch { /* ignore */ }
       }
-      setResult({ game, score, tier: tierFor(game, score, rank), detail, isBest });
+      buzz(tier === 'leader' || tier === 'survived' ? [30, 40, 30] : [120]);
+      setResult({ game, score, tier, detail, isBest });
     },
     [best],
   );
 
-  const open = (g: GameId) => {
+  const open = (g: GameId, rules = true) => {
     setResult(null);
+    setShowRules(rules);
     setRound((r) => r + 1);
     setView(g);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -126,7 +201,7 @@ export default function AshylumArcade() {
 
   const share = async (r: Result) => {
     const game = GAMES.find((g) => g.id === r.game)!;
-    const text = `I scored ${r.score} ${game.unit} in ${game.name} — ${T.en.tiers[r.tier]}! Can you survive the Ashylum?`;
+    const text = `${game.name}: ${T.en.tiers[r.tier]} with ${r.score} ${game.unit}. Can you survive the Ashylum?`;
     const url = 'https://khabardarjeeling.in/play/ashylum';
     if (navigator.share) {
       try { await navigator.share({ title: 'Ashylum', text, url }); return; } catch { /* cancelled */ }
@@ -134,7 +209,8 @@ export default function AshylumArcade() {
     window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url), '_blank', 'noopener');
   };
 
-  const game = view === 'menu' ? null : GAMES.find((g) => g.id === view)!;
+  const game = view === 'menu' ? null : GAMES.find((g) => g.id === (view === 'friends' ? 'traitor' : view))!;
+  const end = (g: GameId): EndFn => (s, tier, d) => finish(g, s, tier, d);
 
   return (
     <div className={`${styles.root} ${bebas.variable}`}>
@@ -164,7 +240,7 @@ export default function AshylumArcade() {
             <h2 className={styles.section}>{t.choose}</h2>
             <div className={styles.cards}>
               {GAMES.map((g) => (
-                <button key={g.id} className={`${styles.card} ${g.id === 'light' ? styles.cardDark : ''}`} onClick={() => open(g.id)}>
+                <button key={g.id} className={`${styles.card} ${g.dark ? styles.cardDark : ''}`} onClick={() => open(g.id)}>
                   <span className={styles.cardIcon} aria-hidden="true">{g.icon}</span>
                   <span className={styles.cardSkill}>{g.skill[lang]}</span>
                   <span className={styles.cardName}>{g.name}</span>
@@ -176,6 +252,15 @@ export default function AshylumArcade() {
                 </button>
               ))}
             </div>
+
+            <button className={styles.friendsCta} onClick={() => { setRoomCode(''); setView('friends'); }}>
+              <span aria-hidden="true">👥</span>
+              <span>
+                <b>{L(lang, "Play Traitor's Table with friends", 'दोस्तों के साथ ट्रेटर्स टेबल खेलें')}</b>
+                <small>{L(lang, 'Make a room, share the link on WhatsApp, up to 7 players.', 'कमरा बनाएँ, WhatsApp पर लिंक भेजें, 7 खिलाड़ी तक।')}</small>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
 
             <section className={styles.season}>
               <h2 className={styles.seasonTitle}>{t.season}</h2>
@@ -194,7 +279,7 @@ export default function AshylumArcade() {
               <div className={styles.stageTitle}>
                 <span aria-hidden="true">{game!.icon}</span> {game!.name}
               </div>
-              <div className={styles.stageBest}>{t.best}: {best[game!.id] || 0}</div>
+              <div className={styles.stageBest}>{view === 'friends' ? L(lang, 'Friends', 'दोस्त') : `${t.best}: ${best[game!.id] || 0}`}</div>
             </div>
 
             {result ? (
@@ -207,17 +292,34 @@ export default function AshylumArcade() {
                 <p className={styles.resultDetail}>{result.detail}</p>
                 {result.isBest && <p className={styles.newBest}>★ {t.newBest}</p>}
                 <div className={styles.resultActions}>
-                  <button className={styles.btnGold} onClick={() => open(result.game)}>{t.again}</button>
+                  <button className={styles.btnGold} onClick={() => open(result.game, false)}>{t.again}</button>
                   <button className={styles.btnGhost} onClick={() => share(result)}>{t.share}</button>
                   <button className={styles.btnGhost} onClick={() => setView('menu')}>{t.back}</button>
                 </div>
               </div>
-            ) : view === 'memory' ? (
-              <MemoryVault key={round} lang={lang} onEnd={(s) => finish('memory', s, `Cleared ${s} level${s === 1 ? '' : 's'} before losing all three lives.`)} />
-            ) : view === 'light' ? (
-              <LastLight key={round} lang={lang} onEnd={(s) => finish('light', s, `You repeated a sequence of ${s} before the light went out.`)} />
+            ) : view === 'friends' ? (
+              <FriendsRoom key={roomCode || 'new'} lang={lang} initialCode={roomCode} onLeave={() => { setRoomCode(''); setView('menu'); }} />
+            ) : showRules ? (
+              <div className={`${styles.game} ${game!.dark ? styles.gameDark : ''}`}>
+                <h3 className={styles.ledgerTitle}>{t.rules}</h3>
+                <ol className={styles.rulesList}>
+                  {game!.rules[lang].map((r) => <li key={r}>{r}</li>)}
+                </ol>
+                <button className={game!.dark ? styles.btnRed : styles.btnGold} onClick={() => setShowRules(false)}>
+                  {view === 'traitor' ? L(lang, 'Play solo vs bots', 'बॉट्स के ख़िलाफ़ अकेले खेलें') : L(lang, 'I understand — begin', 'समझ गया — शुरू करें')}
+                </button>
+                {view === 'traitor' && (
+                  <button className={styles.btnGhost} onClick={() => { setRoomCode(''); setView('friends'); }}>
+                    👥 {L(lang, 'Play with friends', 'दोस्तों के साथ खेलें')}
+                  </button>
+                )}
+              </div>
+            ) : view === 'cipher' ? (
+              <CipherLock key={round} lang={lang} onEnd={end('cipher')} />
+            ) : view === 'auction' ? (
+              <BloodAuction key={round} lang={lang} onEnd={end('auction')} />
             ) : (
-              <TrustLedger key={round} lang={lang} onEnd={(s, rank, note) => finish('trust', s, note, rank)} />
+              <TraitorsTable key={round} lang={lang} onEnd={end('traitor')} />
             )}
           </div>
         )}
@@ -230,334 +332,806 @@ export default function AshylumArcade() {
   );
 }
 
-/* ─────────────────────────── Memory Vault ─────────────────────────── */
+/* ─────────────────────────── Cipher Lock (logic) ─────────────────────────── */
 
-function MemoryVault({ lang, onEnd }: { lang: Lang; onEnd: (score: number) => void }) {
-  const [level, setLevel] = useState(1);
-  const [lives, setLives] = useState(3);
-  const [phase, setPhase] = useState<'ready' | 'show' | 'recall' | 'good' | 'bad'>('ready');
-  const [pattern, setPattern] = useState<number[]>([]);
-  const [picked, setPicked] = useState<number[]>([]);
-  const [wrong, setWrong] = useState<number | null>(null);
-  const timers = useRef<number[]>([]);
-  const size = level <= 4 ? 4 : 5;
-  const cells = size * size;
+const LOCKS = [
+  { len: 4, max: 6, tries: 8 },
+  { len: 4, max: 7, tries: 7 },
+  { len: 5, max: 8, tries: 8 },
+];
+const CIPHER_TIME = 300;
+const makeCode = (len: number, max: number) => shuffle(Array.from({ length: max }, (_, i) => i + 1)).slice(0, len);
+function grade(guess: number[], code: number[]) {
+  const exact = guess.filter((d, i) => code[i] === d).length;
+  const common = guess.filter((d) => code.includes(d)).length;
+  return { exact, partial: common - exact };
+}
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
+function CipherLock({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
+  const [lock, setLock] = useState(0);
+  const cfg = LOCKS[lock];
+  const [code, setCode] = useState<number[]>(() => makeCode(LOCKS[0].len, LOCKS[0].max));
+  const [rows, setRows] = useState<{ g: number[]; exact: number; partial: number }[]>([]);
+  const [entry, setEntry] = useState<number[]>([]);
+  const [crossed, setCrossed] = useState<number[]>([]);
+  const [crossMode, setCrossMode] = useState(false);
+  const [time, setTime] = useState(CIPHER_TIME);
+  const [phase, setPhase] = useState<'play' | 'cracked' | 'failed'>('play');
+  const [score, setScore] = useState(0);
+  const [shake, setShake] = useState(false);
 
-  const deal = (lv: number) => {
-    const sz = lv <= 4 ? 16 : 25;
-    const n = Math.min(sz - 4, 2 + lv);
-    const all = Array.from({ length: sz }, (_, i) => i);
-    for (let i = all.length - 1; i > 0; i--) {
-      const j = randInt(i + 1);
-      [all[i], all[j]] = [all[j], all[i]];
-    }
-    setPattern(all.slice(0, n));
-    setPicked([]);
-    setWrong(null);
-    setPhase('show');
-    later(() => setPhase('recall'), 900 + n * 160);
-  };
+  useEffect(() => {
+    if (phase !== 'play') return;
+    const id = window.setInterval(() => setTime((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(id);
+  }, [phase]);
 
-  const tap = (i: number) => {
-    if (phase !== 'recall' || picked.includes(i)) return;
-    if (!pattern.includes(i)) {
-      setWrong(i);
-      setPhase('bad');
-      buzz([60, 40, 90]);
-      const left = lives - 1;
-      setLives(left);
-      later(() => (left <= 0 ? onEnd(level - 1) : deal(level)), 1000);
+  const timeUp = time === 0 && phase === 'play';
+  const status = timeUp ? 'failed' : phase;
+
+  const press = (d: number) => {
+    if (status !== 'play') return;
+    if (crossMode) {
+      setCrossed((c) => (c.includes(d) ? c.filter((x) => x !== d) : [...c, d]));
       return;
     }
-    const next = [...picked, i];
-    setPicked(next);
-    if (next.length === pattern.length) {
-      setPhase('good');
-      buzz(30);
-      later(() => {
-        setLevel(level + 1);
-        deal(level + 1);
-      }, 700);
+    if (entry.includes(d) || entry.length >= cfg.len) return;
+    setEntry([...entry, d]);
+  };
+
+  const submit = () => {
+    if (entry.length !== cfg.len || status !== 'play') return;
+    const g = grade(entry, code);
+    const next = [...rows, { g: entry, ...g }];
+    setRows(next);
+    setEntry([]);
+    if (g.exact === cfg.len) {
+      buzz([30, 30, 60]);
+      const left = cfg.tries - next.length;
+      setScore((s) => s + 100 + left * 15 + (lock === 2 ? time * 2 : 0));
+      setPhase('cracked');
+    } else if (next.length >= cfg.tries) {
+      buzz(200);
+      setPhase('failed');
+    } else {
+      buzz(15);
+      setShake(true);
+      window.setTimeout(() => setShake(false), 350);
     }
   };
+
+  const nextLock = () => {
+    const n = lock + 1;
+    setLock(n);
+    setCode(makeCode(LOCKS[n].len, LOCKS[n].max));
+    setRows([]);
+    setEntry([]);
+    setCrossed([]);
+    setCrossMode(false);
+    setPhase('play');
+  };
+
+  const cleared = lock + (phase === 'cracked' ? 1 : 0);
+  const done = status === 'failed' || (phase === 'cracked' && lock === 2);
+  const endGame = () =>
+    onEnd(
+      score,
+      (['out', 'ashylum', 'survived', 'leader'] as Tier[])[cleared],
+      cleared === 3
+        ? `All three locks cracked with ${fmt(time)} left on the clock.`
+        : `You cracked ${cleared} of 3 locks. Lock ${['I', 'II', 'III'][lock]} was ${code.join(' ')}.`,
+    );
 
   return (
     <div className={styles.game}>
       <div className={styles.hud}>
-        <span>{lang === 'en' ? 'Level' : 'स्तर'} <b>{level}</b></span>
-        <span className={styles.hudMid}>
-          {phase === 'show' ? (lang === 'en' ? 'Memorise' : 'याद करें') : phase === 'recall' ? `${picked.length}/${pattern.length}` : phase === 'good' ? '✓' : phase === 'bad' ? '✕' : ''}
-        </span>
-        <span aria-label={`${lives} lives`}>{'♥'.repeat(lives)}<span className={styles.lost}>{'♥'.repeat(3 - lives)}</span></span>
+        <span>{L(lang, 'Lock', 'ताला')} <b>{['I', 'II', 'III'][lock]}</b>/III</span>
+        <span className={`${styles.hudMid} ${time <= 30 ? styles.hudAlarm : ''}`}>⏱ {fmt(time)}</span>
+        <span className={styles.hudRight}>{L(lang, 'Tries', 'प्रयास')} <b>{cfg.tries - rows.length}</b></span>
       </div>
-      <div className={styles.grid} style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }}>
-        {Array.from({ length: cells }, (_, i) => {
-          const show = (phase === 'show' && pattern.includes(i)) || ((phase === 'bad' || phase === 'good') && pattern.includes(i));
-          const cls = wrong === i ? styles.tileWrong : picked.includes(i) ? styles.tilePicked : show ? styles.tileLit : '';
-          return <button key={`${level}-${i}`} aria-label={`Tile ${i + 1}`} className={`${styles.tile} ${cls}`} onClick={() => tap(i)} disabled={phase !== 'recall'} />;
-        })}
+
+      <div className={styles.slots}>
+        {Array.from({ length: cfg.len }, (_, i) => (
+          <span key={i} className={`${styles.slot} ${status !== 'play' ? styles.slotReveal : ''} ${shake ? styles.slotShake : ''}`}>
+            {status !== 'play' ? code[i] : entry[i] ?? ''}
+          </span>
+        ))}
       </div>
-      {phase === 'ready' && (
-        <button className={styles.btnGold} onClick={() => deal(1)}>
-          {lang === 'en' ? 'Open the vault' : 'तिजोरी खोलें'}
-        </button>
+
+      {status === 'play' && (
+        <>
+          <div className={styles.keypad} style={{ gridTemplateColumns: `repeat(${cfg.max <= 6 ? 3 : 4}, 1fr)` }}>
+            {Array.from({ length: cfg.max }, (_, i) => i + 1).map((d) => (
+              <button
+                key={d}
+                className={`${styles.key} ${crossed.includes(d) ? styles.keyCrossed : ''} ${entry.includes(d) ? styles.keyUsed : ''}`}
+                onClick={() => press(d)}
+                aria-label={`Digit ${d}${crossed.includes(d) ? ', crossed out' : ''}`}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+          <div className={styles.keyRow}>
+            <button className={`${styles.btnGhost} ${crossMode ? styles.modeOn : ''}`} onClick={() => setCrossMode(!crossMode)} aria-pressed={crossMode}>
+              ✕ {L(lang, 'mode', 'मोड')}
+            </button>
+            <button className={styles.btnGhost} onClick={() => setEntry(entry.slice(0, -1))} disabled={!entry.length} aria-label="Delete">⌫</button>
+            <button className={styles.btnGold} onClick={submit} disabled={entry.length !== cfg.len}>
+              {L(lang, 'Try', 'आज़माएँ')}
+            </button>
+          </div>
+        </>
+      )}
+
+      {status === 'cracked' && (
+        <>
+          <p className={styles.outcome}>🔓 {L(lang, 'Lock cracked', 'ताला खुला')} · {score} pts</p>
+          <button className={styles.btnGold} onClick={done ? endGame : nextLock}>
+            {done ? L(lang, 'See your verdict', 'अपना फ़ैसला देखें') : L(lang, 'Next lock →', 'अगला ताला →')}
+          </button>
+        </>
+      )}
+      {status === 'failed' && (
+        <>
+          <p className={`${styles.outcome} ${styles.outcomeBad}`}>
+            {timeUp ? L(lang, '⏱ Time is up', '⏱ समय समाप्त') : L(lang, '🔒 Out of tries', '🔒 प्रयास समाप्त')}
+          </p>
+          <button className={styles.btnRed} onClick={endGame}>{L(lang, 'See your verdict', 'अपना फ़ैसला देखें')}</button>
+        </>
+      )}
+
+      {rows.length > 0 && (
+        <ol className={styles.history}>
+          {[...rows].reverse().map((r, i) => (
+            <li key={rows.length - i}>
+              <span className={styles.histNum}>{rows.length - i}</span>
+              <span className={styles.histGuess}>{r.g.join(' ')}</span>
+              <span className={styles.pegs} aria-label={`${r.exact} exact, ${r.partial} misplaced`}>
+                {'●'.repeat(r.exact)}
+                <span className={styles.pegHollow}>{'○'.repeat(r.partial)}</span>
+                {r.exact + r.partial === 0 && <span className={styles.pegNone}>—</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
       )}
     </div>
   );
 }
 
-/* ─────────────────────────── Last Light ─────────────────────────── */
+/* ─────────────────────────── Blood Auction (strategy) ─────────────────────────── */
 
-const SIGILS = ['◆', '▲', '●', '■'];
+interface Lot { v: number; cursed: boolean }
+type Persona = 'you' | 'bull' | 'hoarder' | 'fox' | 'mouse';
+const BIDDERS: { p: Persona; name: string; emoji: string; desc: string }[] = [
+  { p: 'you', name: 'You', emoji: '🫵', desc: '' },
+  { p: 'bull', name: 'Vikram', emoji: '🐂', desc: 'The Bull — spends hard and early' },
+  { p: 'hoarder', name: 'Meera', emoji: '🐉', desc: 'The Dragon — hoards for the biggest lots' },
+  { p: 'fox', name: 'Tashi', emoji: '🦊', desc: 'The Fox — reads past bids, bids just enough' },
+  { p: 'mouse', name: 'Nima', emoji: '🐭', desc: 'The Mouse — cheap, steady, hard to shake' },
+];
+const START_CHIPS = 100;
+const makeLots = (): Lot[] => shuffle([...[2, 3, 5, 8, 13, 21].map((v) => ({ v, cursed: false })), { v: -8, cursed: true }, { v: -8, cursed: true }]);
 
-function LastLight({ lang, onEnd }: { lang: Lang; onEnd: (score: number) => void }) {
-  const [seq, setSeq] = useState<number[]>([]);
-  const [lit, setLit] = useState<number | null>(null);
-  const [step, setStep] = useState(0);
-  const [phase, setPhase] = useState<'ready' | 'show' | 'input' | 'dead'>('ready');
-  const timers = useRef<number[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
-  const rnd = () => randInt(4);
+function botBid(p: Persona, lot: Lot, chips: number, lots: Lot[], idx: number, history: number[][]): number {
+  if (chips <= 0) return 0;
+  const rest = lots.slice(idx);
+  if (lot.cursed) {
+    const base = { bull: 4, hoarder: 2, fox: 5, mouse: 3, you: 0 }[p];
+    return Math.min(chips, base + randInt(5));
+  }
+  const cursesAhead = rest.filter((l) => l.cursed).length;
+  const budget = Math.max(0, chips - Math.min(chips, cursesAhead * 5));
+  const posLeft = rest.filter((l) => !l.cursed).reduce((s, l) => s + l.v, 0);
+  if (posLeft === lot.v) return budget; // last real lot: all in
+  const share = lot.v / posLeft;
+  const biggest = Math.max(...rest.filter((l) => !l.cursed).map((l) => l.v));
+  if (p === 'fox') {
+    // Fox estimates the field from past winning bids, scaled by value.
+    const past = history.filter((h) => h.length).map((h) => Math.max(...h));
+    const avgWin = past.length ? past.reduce((a, b) => a + b, 0) / past.length : 18;
+    return Math.max(0, Math.min(budget, Math.round(avgWin * (lot.v / 8)) + 1 + randInt(4)));
+  }
+  let mult = 1;
+  if (p === 'bull') mult = Math.max(1, 1.9 - idx * 0.15);
+  if (p === 'hoarder') mult = lot.v === biggest ? 1.6 : lot.v >= 13 ? 1.2 : 0.3;
+  if (p === 'mouse') mult = 0.85;
+  const bid = Math.round(budget * share * mult * (0.75 + rand() * 0.5));
+  return Math.max(0, Math.min(budget, bid));
+}
 
-  const play = (s: number[]) => {
-    setPhase('show');
-    setStep(0);
-    const on = Math.max(240, 520 - s.length * 22);
-    const gap = Math.max(110, 200 - s.length * 8);
-    s.forEach((p, i) => {
-      later(() => setLit(p), 450 + i * (on + gap));
-      later(() => setLit(null), 450 + i * (on + gap) + on);
-    });
-    later(() => setPhase('input'), 450 + s.length * (on + gap));
+function BloodAuction({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
+  const [lots] = useState<Lot[]>(makeLots);
+  const [idx, setIdx] = useState(0);
+  const [chips, setChips] = useState<number[]>(() => BIDDERS.map(() => START_CHIPS));
+  const [pts, setPts] = useState<number[]>(() => BIDDERS.map(() => 0));
+  const [bid, setBid] = useState(0);
+  const [history, setHistory] = useState<number[][]>([]);
+  const [reveal, setReveal] = useState<{ bids: number[]; winner: number | null; payers: number[]; cursed: number[] } | null>(null);
+  const lot = lots[idx];
+  const last = idx === lots.length - 1;
+
+  const seal = () => {
+    const bids = BIDDERS.map((b, i) => (i === 0 ? Math.min(bid, chips[0]) : botBid(b.p, lot, chips[i], lots, idx, history)));
+    const nc = [...chips];
+    const np = [...pts];
+    let winner: number | null = null;
+    let payers: number[] = [];
+    let cursed: number[] = [];
+    const who = (v: number) => bids.map((b, i) => (b === v ? i : -1)).filter((i) => i >= 0);
+    if (lot.cursed) {
+      payers = bids.map((_, i) => i);
+      cursed = who(Math.min(...bids));
+      cursed.forEach((i) => (np[i] += lot.v));
+    } else {
+      const levels = [...new Set(bids)].sort((a, b) => b - a);
+      const top = levels[0];
+      if (top > 0) {
+        const tops = who(top);
+        if (tops.length === 1) {
+          winner = tops[0];
+          np[winner] += lot.v;
+          const second = levels[1] ?? 0;
+          payers = [winner, ...(second > 0 ? who(second) : [])];
+        } else {
+          payers = tops;
+        }
+      }
+    }
+    payers.forEach((i) => (nc[i] -= bids[i]));
+    buzz(winner === 0 ? [30, 30, 30] : cursed.includes(0) ? [150] : 20);
+    setChips(nc);
+    setPts(np);
+    setHistory([...history, lot.cursed ? [] : bids]);
+    setReveal({ bids, winner, payers, cursed });
   };
 
-  const start = () => {
-    const s = [rnd(), rnd(), rnd()];
-    setSeq(s);
-    play(s);
-  };
+  const order = BIDDERS.map((_, i) => i).sort((a, b) => pts[b] - pts[a] || chips[b] - chips[a] || (a === 0 ? 1 : b === 0 ? -1 : 0));
+  const myRank = order.indexOf(0) + 1;
 
-  const press = (p: number) => {
-    if (phase !== 'input') return;
-    setLit(p);
-    later(() => setLit(null), 150);
-    if (seq[step] !== p) {
-      setPhase('dead');
-      buzz([80, 50, 160]);
-      later(() => onEnd(seq.length - 1), 1300);
+  const next = () => {
+    if (last) {
+      onEnd(pts[0], rankTier(myRank, 1, 2, 3), `You finished #${myRank} of 5 with ${pts[0]} points and ${chips[0]} chips unspent.`);
       return;
     }
-    if (step + 1 === seq.length) {
-      buzz(20);
-      const s = [...seq, rnd()];
-      setSeq(s);
-      later(() => play(s), 550);
-    } else setStep(step + 1);
+    setIdx(idx + 1);
+    setBid(0);
+    setReveal(null);
   };
+
+  const maxBid = chips[0];
+  const step = (d: number) => setBid((b) => Math.max(0, Math.min(maxBid, b + d)));
+
+  let outcome = '';
+  let bad = false;
+  if (reveal) {
+    if (lot.cursed) {
+      bad = reveal.cursed.includes(0);
+      outcome = bad
+        ? L(lang, `☠ You take the curse (${lot.v})`, `☠ आपको शाप मिला (${lot.v})`)
+        : `☠ ${reveal.cursed.map((i) => BIDDERS[i].name).join(', ')} ${L(lang, 'take the curse', 'को शाप मिला')}`;
+    } else if (reveal.winner === null) {
+      bad = reveal.payers.includes(0);
+      outcome = reveal.payers.length ? L(lang, 'Tie at the top — nobody wins, they still pay', 'बराबरी — कोई नहीं जीता') : L(lang, 'No bids', 'कोई बोली नहीं');
+    } else if (reveal.winner === 0) {
+      outcome = L(lang, `You win +${lot.v}`, `आप जीते +${lot.v}`);
+    } else {
+      bad = reveal.payers.includes(0);
+      outcome = `${BIDDERS[reveal.winner].emoji} ${BIDDERS[reveal.winner].name} ${L(lang, 'wins', 'जीता')} +${lot.v}${bad ? L(lang, ' — you paid as runner-up', ' — आपने दूसरे स्थान पर चुकाया') : ''}`;
+    }
+  }
 
   return (
     <div className={`${styles.game} ${styles.gameDark}`}>
       <div className={styles.hud}>
-        <span>{lang === 'en' ? 'Sequence' : 'क्रम'} <b>{seq.length || '—'}</b></span>
-        <span className={styles.hudMid}>
-          {phase === 'show' ? (lang === 'en' ? 'Watch' : 'देखें') : phase === 'input' ? `${step}/${seq.length}` : phase === 'dead' ? (lang === 'en' ? 'The light is out' : 'रोशनी बुझ गई') : ''}
+        <span>{L(lang, 'Lot', 'लॉट')} <b>{idx + 1}/{lots.length}</b></span>
+        <span className={styles.hudMid}>#{myRank}</span>
+        <span className={styles.hudRight}><b>{chips[0]}</b> {L(lang, 'chips', 'चिप्स')}</span>
+      </div>
+
+      <div className={`${styles.lot} ${lot.cursed ? styles.lotCursed : ''}`}>
+        <span className={styles.lotLabel}>{lot.cursed ? L(lang, '☠ Cursed lot', '☠ शापित लॉट') : L(lang, 'Lot value', 'लॉट मूल्य')}</span>
+        <span className={styles.lotValue}>{lot.v > 0 ? '+' : ''}{lot.v}</span>
+        <span className={styles.lotRule}>
+          {lot.cursed
+            ? L(lang, 'Everyone pays. Lowest bid takes the curse.', 'सब चुकाते हैं। सबसे कम बोली को शाप।')
+            : L(lang, 'Top bid wins. Top two both pay.', 'सबसे ऊँची बोली जीतती है। शीर्ष दो चुकाते हैं।')}
         </span>
-        <span />
       </div>
-      <div className={styles.pads}>
-        {SIGILS.map((s, i) => (
-          <button key={i} className={`${styles.pad} ${lit === i ? styles.padLit : ''} ${phase === 'dead' ? styles.padDead : ''}`} onClick={() => press(i)} aria-label={`Pad ${i + 1}`}>
-            {s}
-          </button>
+
+      <div className={styles.lotsLeft} aria-label="Lots still to come">
+        {lots.slice(idx + 1).map((l) => l).sort((a, b) => b.v - a.v).map((l, i) => (
+          <span key={i} className={`${styles.lotChip} ${l.cursed ? styles.lotChipCursed : ''}`}>{l.cursed ? '☠' : l.v}</span>
         ))}
-      </div>
-      {phase === 'ready' && (
-        <button className={styles.btnRed} onClick={start}>
-          {lang === 'en' ? 'Light it' : 'रोशनी जलाएँ'}
-        </button>
-      )}
-    </div>
-  );
-}
-
-/* ─────────────────────────── Trust Ledger ─────────────────────────── */
-
-type Move = 'T' | 'B';
-interface Bot { id: number; name: string; emoji: string; persona: string; decide: (mem: Move[], rnd: () => number) => Move }
-
-const BOTS: Bot[] = [
-  { id: 1, name: 'Pema', emoji: '🌸', persona: 'Loyal friend — always trusts', decide: () => 'T' },
-  { id: 2, name: 'Karan', emoji: '🪞', persona: 'The mirror — copies what you did to him last time', decide: (m) => (m.length ? m[m.length - 1] : 'T') },
-  { id: 3, name: 'Zoya', emoji: '🦈', persona: 'The shark — betrays almost every time', decide: (_m, r) => (r() < 0.85 ? 'B' : 'T') },
-  { id: 4, name: 'Omar', emoji: '🎲', persona: 'Wildcard — flips a coin', decide: (_m, r) => (r() < 0.5 ? 'B' : 'T') },
-  { id: 5, name: 'Leela', emoji: '🐘', persona: 'Never forgets — trusts until you betray her once', decide: (m) => (m.includes('B') ? 'B' : 'T') },
-];
-const ROUNDS = 8;
-const PAY: Record<string, [number, number]> = { TT: [3, 3], TB: [0, 5], BT: [5, 0], BB: [1, 1] };
-const YOU = 0;
-
-function TrustLedger({ lang, onEnd }: { lang: Lang; onEnd: (score: number, rank: number, note: string) => void }) {
-  // mem[a][b] = moves b has played against a (what a remembers about b)
-  const st = useRef({ mem: Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => [] as Move[])), rep: Array.from({ length: 6 }, () => [] as Move[]) });
-  const [pts, setPts] = useState<number[]>([0, 0, 0, 0, 0, 0]);
-  const [roundNo, setRoundNo] = useState(1);
-  const [pairs, setPairs] = useState<[number, number][]>(() => pair());
-  const [reveal, setReveal] = useState<{ me: Move; them: Move; others: { a: number; b: number; ma: Move; mb: Move }[] } | null>(null);
-  const [done, setDone] = useState(false);
-
-  function pair(): [number, number][] {
-    const ids = [0, 1, 2, 3, 4, 5];
-    for (let i = ids.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [ids[i], ids[j]] = [ids[j], ids[i]];
-    }
-    return [[ids[0], ids[1]], [ids[2], ids[3]], [ids[4], ids[5]]];
-  }
-
-  const myPair = pairs.find((p) => p.includes(YOU))!;
-  const opp = myPair[0] === YOU ? myPair[1] : myPair[0];
-  const bot = (id: number) => BOTS[id - 1];
-  const name = (id: number) => (id === YOU ? (lang === 'en' ? 'You' : 'आप') : bot(id).name);
-  const emoji = (id: number) => (id === YOU ? '🫵' : bot(id).emoji);
-
-  const choose = (me: Move) => {
-    const s = st.current;
-    const next = [...pts];
-    const record = (a: number, b: number, ma: Move, mb: Move) => {
-      const [pa, pb] = PAY[ma + mb];
-      next[a] += pa;
-      next[b] += pb;
-      s.mem[a][b].push(mb);
-      s.mem[b][a].push(ma);
-      s.rep[a].push(ma);
-      s.rep[b].push(mb);
-    };
-    const them = bot(opp).decide(s.mem[opp][YOU], Math.random);
-    record(YOU, opp, me, them);
-    const others = pairs
-      .filter((p) => !p.includes(YOU))
-      .map(([a, b]) => {
-        const ma = bot(a).decide(s.mem[a][b], Math.random);
-        const mb = bot(b).decide(s.mem[b][a], Math.random);
-        record(a, b, ma, mb);
-        return { a, b, ma, mb };
-      });
-    buzz(me === 'B' ? [40, 30, 40] : 25);
-    setPts(next);
-    setReveal({ me, them, others });
-  };
-
-  const nextRound = () => {
-    if (roundNo >= ROUNDS) {
-      setDone(true);
-      return;
-    }
-    setRoundNo(roundNo + 1);
-    setPairs(pair());
-    setReveal(null);
-  };
-
-  const standings = [0, 1, 2, 3, 4, 5].map((id) => ({ id, p: pts[id] })).sort((a, b) => b.p - a.p || (a.id === YOU ? -1 : b.id === YOU ? 1 : 0));
-  const myRank = standings.findIndex((s) => s.id === YOU) + 1;
-  const trustRate = (id: number) => {
-    const r = st.current.rep[id];
-    return r.length ? Math.round((r.filter((m) => m === 'T').length / r.length) * 100) : null;
-  };
-
-  if (done)
-    return (
-      <div className={styles.game}>
-        <h3 className={styles.ledgerTitle}>{lang === 'en' ? 'Final ledger' : 'अंतिम खाता'}</h3>
-        <ol className={styles.ledger}>
-          {standings.map((s, i) => (
-            <li key={s.id} className={`${s.id === YOU ? styles.me : ''} ${i >= 4 ? styles.outRow : ''}`}>
-              <span className={styles.lRank}>{i + 1}</span>
-              <span className={styles.lName}>{emoji(s.id)} {name(s.id)}</span>
-              <span className={styles.lPersona}>{s.id === YOU ? `${trustRate(YOU)}% trust` : bot(s.id).persona}</span>
-              <span className={styles.lPts}>{s.p}</span>
-            </li>
-          ))}
-        </ol>
-        <p className={styles.note}>{lang === 'en' ? 'Bottom two are eliminated. Personalities revealed.' : 'नीचे के दो बाहर। व्यक्तित्व उजागर।'}</p>
-        <button
-          className={styles.btnGold}
-          onClick={() =>
-            onEnd(pts[YOU], myRank, `You finished #${myRank} of 6 with ${pts[YOU]} points, trusting ${trustRate(YOU)}% of the time.`)
-          }
-        >
-          {lang === 'en' ? 'See your verdict' : 'अपना फ़ैसला देखें'}
-        </button>
-      </div>
-    );
-
-  const rate = trustRate(opp);
-  return (
-    <div className={styles.game}>
-      <div className={styles.hud}>
-        <span>{lang === 'en' ? 'Round' : 'राउंड'} <b>{roundNo}/{ROUNDS}</b></span>
-        <span className={styles.hudMid}>{lang === 'en' ? 'Your points' : 'आपके अंक'}: <b>{pts[YOU]}</b></span>
-        <span>#{myRank}</span>
-      </div>
-
-      <div className={styles.faceoff}>
-        <div className={styles.face}>
-          <span className={styles.faceEmoji}>🫵</span>
-          <span>{name(YOU)}</span>
-          {reveal && <span className={reveal.me === 'T' ? styles.moveT : styles.moveB}>{reveal.me === 'T' ? '🤝 Trust' : '🗡 Betray'}</span>}
-        </div>
-        <span className={styles.vs}>VS</span>
-        <div className={styles.face}>
-          <span className={styles.faceEmoji}>{emoji(opp)}</span>
-          <span>{name(opp)}</span>
-          {reveal ? (
-            <span className={reveal.them === 'T' ? styles.moveT : styles.moveB}>{reveal.them === 'T' ? '🤝 Trust' : '🗡 Betray'}</span>
-          ) : (
-            <span className={styles.rep}>{rate === null ? (lang === 'en' ? 'No record yet' : 'अभी कोई रिकॉर्ड नहीं') : `${lang === 'en' ? 'Trusted' : 'भरोसा'} ${rate}% ${lang === 'en' ? 'of the time' : 'बार'}`}</span>
-          )}
-        </div>
+        {last && <span className={styles.note}>{L(lang, 'Final lot', 'अंतिम लॉट')}</span>}
       </div>
 
       {!reveal ? (
         <>
-          <p className={styles.note}>
-            {lang === 'en'
-              ? 'Both trust: +3 each. Betray a truster: +5 for you, 0 for them. Both betray: +1 each.'
-              : 'दोनों भरोसा: +3। भरोसे वाले को धोखा: आपको +5। दोनों धोखा: +1।'}
-          </p>
-          <div className={styles.choiceRow}>
-            <button className={styles.btnTrust} onClick={() => choose('T')}>🤝 {lang === 'en' ? 'Trust' : 'भरोसा'}</button>
-            <button className={styles.btnBetray} onClick={() => choose('B')}>🗡 {lang === 'en' ? 'Betray' : 'धोखा'}</button>
+          <div className={styles.bidBox}>
+            <button className={styles.stepBtn} onClick={() => step(-5)} aria-label="Minus 5">−5</button>
+            <button className={styles.stepBtn} onClick={() => step(-1)} aria-label="Minus 1">−1</button>
+            <span className={styles.bidValue}>{bid}</span>
+            <button className={styles.stepBtn} onClick={() => step(1)} aria-label="Plus 1">+1</button>
+            <button className={styles.stepBtn} onClick={() => step(5)} aria-label="Plus 5">+5</button>
           </div>
+          <input
+            type="range"
+            min={0}
+            max={maxBid}
+            value={Math.min(bid, maxBid)}
+            onChange={(e) => setBid(Number(e.target.value))}
+            className={styles.range}
+            aria-label="Your bid"
+          />
+          <button className={styles.btnRed} onClick={seal}>{L(lang, 'Seal bid', 'बोली लगाएँ')}</button>
         </>
       ) : (
         <>
-          <p className={styles.outcome}>
-            +{PAY[reveal.me + reveal.them][0]} {lang === 'en' ? 'for you' : 'आपको'} · +{PAY[reveal.me + reveal.them][1]} {lang === 'en' ? 'for' : ''} {name(opp)}
-          </p>
-          <ul className={styles.others}>
-            {reveal.others.map((o) => (
-              <li key={o.a}>
-                {emoji(o.a)} {name(o.a)} {o.ma === 'T' ? '🤝' : '🗡'} · {o.mb === 'T' ? '🤝' : '🗡'} {name(o.b)} {emoji(o.b)}
-              </li>
-            ))}
-          </ul>
-          <button className={styles.btnGold} onClick={nextRound}>
-            {roundNo >= ROUNDS ? (lang === 'en' ? 'Final ledger' : 'अंतिम खाता') : lang === 'en' ? 'Next round' : 'अगला राउंड'}
+          <p className={`${styles.outcome} ${bad ? styles.outcomeBad : ''}`}>{outcome}</p>
+          <button className={styles.btnGold} onClick={next}>
+            {last ? L(lang, 'See your verdict', 'अपना फ़ैसला देखें') : L(lang, 'Next lot', 'अगला लॉट')}
           </button>
         </>
       )}
 
-      <div className={styles.mini}>
-        {standings.map((s, i) => (
-          <span key={s.id} className={`${styles.miniItem} ${s.id === YOU ? styles.me : ''} ${i >= 4 ? styles.danger : ''}`}>
-            {emoji(s.id)} {s.p}
-          </span>
-        ))}
-      </div>
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th>{L(lang, 'Player', 'खिलाड़ी')}</th>
+            <th>{L(lang, 'Pts', 'अंक')}</th>
+            <th>{L(lang, 'Chips', 'चिप्स')}</th>
+            <th>{reveal ? L(lang, 'Bid', 'बोली') : ''}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {order.map((i) => (
+            <tr key={i} className={i === 0 ? styles.trMe : ''}>
+              <td>
+                {BIDDERS[i].emoji} {i === 0 ? L(lang, 'You', 'आप') : BIDDERS[i].name}
+                {last && reveal && i !== 0 && <small className={styles.tdDesc}>{BIDDERS[i].desc}</small>}
+              </td>
+              <td>{pts[i]}</td>
+              <td>{chips[i]}</td>
+              <td className={reveal?.payers.includes(i) ? styles.tdPaid : ''}>
+                {reveal ? `${reveal.bids[i]}${reveal.payers.includes(i) ? ' 🩸' : ''}` : ''}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
+  );
+}
+
+/* ─────────────────────────── Traitor's Table (social) ─────────────────────────── */
+// Rules live in lib/traitorsTable.ts, shared with the Worker that runs friend rooms.
+
+const ME = 0; // in a solo game you are seat 0
+const API = process.env.NEXT_PUBLIC_ASHYLUM_API || 'https://khabar-worker.limbunowan1234.workers.dev/ashylum';
+const ROOM_KEY = 'ashylum-room';
+const sign = (n: number) => (n > 0 ? '+' : '') + n;
+
+function TraitorsTable({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
+  const [s, setS] = useState<TableState>(() => soloTable('You', rand, 0));
+  const move = (m: Move | null) => {
+    const next: TableState = structuredClone(s);
+    if (m) submitMove(next, ME, m);
+    resolveRound(next, rand, 0);
+    buzz(m === 'B' ? [40, 30, 40] : 25);
+    setS(next);
+  };
+  const finish = () => {
+    const rank = standings(s).indexOf(ME) + 1;
+    const tier = tierOf(s, ME);
+    onEnd(
+      s.pts[ME],
+      tier,
+      !s.alive.includes(ME)
+        ? `You were cut after round ${CUT_AFTER} with ${s.pts[ME]} points. The table decided you were the weakest.`
+        : `You finished #${rank} of 6 with ${s.pts[ME]} points, trusting ${trustPct(s.rep[ME])}% of the time.`,
+    );
+  };
+  return <TableBoard view={viewFor(s, ME)} me={ME} lang={lang} solo onMove={move} onFinish={finish} />;
+}
+
+const trustPct = (r: Move[]) => (r.length ? Math.round((r.filter((x) => x === 'T').length / r.length) * 100) : 0);
+
+function TableBoard({
+  view, me, lang, solo, onMove, onFinish, busy,
+}: {
+  view: TableView; me: number; lang: Lang; solo?: boolean; busy?: boolean;
+  onMove: (m: Move | null) => void; onFinish?: () => void;
+}) {
+  const [seen, setSeen] = useState(0);
+  const [now, setNow] = useState(0);
+  const stand = standings(view);
+  const seat = (i: number) => view.seats[i];
+  const name = (i: number) => (i === me ? L(lang, 'You', 'आप') : seat(i).name);
+  const emoji = (i: number) => seat(i).emoji;
+  const isHuman = (i: number) => seat(i).bot === null;
+  const opp = view.phase === 'play' ? opponentOf(view, me) : null;
+  const alive = view.alive.includes(me);
+
+  useEffect(() => {
+    if (solo || view.phase !== 'play') return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [solo, view.phase]);
+
+  const mini = (
+    <div className={styles.mini}>
+      {stand.map((i, k) => (
+        <span key={i} className={`${styles.miniItem} ${i === me ? styles.me : ''} ${k >= stand.length - (view.round <= CUT_AFTER && view.phase === 'play' ? 1 : 2) ? styles.danger : ''}`}>
+          {emoji(i)} {view.pts[i]}
+        </span>
+      ))}
+    </div>
+  );
+  const moveIcon = (m: Move) => (m === 'T' ? '🤝' : '🗡');
+
+  // 1. Results of the round that just finished.
+  const last = view.last;
+  if (last && last.round > seen) {
+    const mine = last.results.find((r) => r.a === me || r.b === me);
+    const my = mine ? (mine.a === me ? { m: mine.ma, o: mine.b, om: mine.mb } : { m: mine.mb, o: mine.a, om: mine.ma }) : null;
+    const gain = my ? PAY[my.m + my.om] : null;
+    const cutMe = last.cut === me;
+    return (
+      <div className={`${styles.game} ${last.cut !== null ? styles.gameDark : ''}`}>
+        <div className={styles.hud}>
+          <span>{L(lang, 'Round', 'राउंड')} <b>{last.round}/{ROUNDS}</b></span>
+          <span className={styles.hudMid}>{L(lang, 'Results', 'नतीजे')}</span>
+          <span className={styles.hudRight}><b>{view.pts[me] ?? 0}</b> pts</span>
+        </div>
+        {my && gain && (
+          <>
+            <div className={styles.faceoff}>
+              <div className={styles.face}>
+                <span className={styles.faceEmoji}>{emoji(me)}</span>
+                <span>{name(me)}</span>
+                <span className={my.m === 'T' ? styles.moveT : styles.moveB}>{moveIcon(my.m)} {my.m === 'T' ? 'Trust' : 'Betray'}</span>
+              </div>
+              <span className={styles.vs}>VS</span>
+              <div className={styles.face}>
+                <span className={styles.faceEmoji}>{emoji(my.o)}</span>
+                <span>{name(my.o)}</span>
+                <span className={my.om === 'T' ? styles.moveT : styles.moveB}>{moveIcon(my.om)} {my.om === 'T' ? 'Trust' : 'Betray'}</span>
+              </div>
+            </div>
+            <p className={`${styles.outcome} ${gain[0] < 0 ? styles.outcomeBad : ''}`}>
+              {sign(gain[0])} {L(lang, 'for you', 'आपको')} · {sign(gain[1])} {name(my.o)}
+            </p>
+          </>
+        )}
+        <ul className={styles.others}>
+          {last.results.filter((r) => r !== mine).map((r) => (
+            <li key={r.a}>{emoji(r.a)} {name(r.a)} {moveIcon(r.ma)} · {moveIcon(r.mb)} {name(r.b)} {emoji(r.b)}</li>
+          ))}
+          {last.bye !== null && <li>{emoji(last.bye)} {name(last.bye)} {L(lang, 'sat out', 'बाहर बैठे')}</li>}
+        </ul>
+        {last.cut !== null && (
+          <div className={styles.cutCard}>
+            <span className={styles.lotLabel}>{L(lang, 'The Cut', 'कटौती')}</span>
+            <span className={styles.faceEmoji}>{emoji(last.cut)}</span>
+            <strong>{name(last.cut)}</strong>
+            <span className={styles.rep}>{view.pts[last.cut]} pts · {L(lang, 'eliminated', 'बाहर')}</span>
+          </div>
+        )}
+        <button
+          className={cutMe ? styles.btnRed : styles.btnGold}
+          onClick={() => (cutMe && solo && onFinish ? onFinish() : setSeen(last.round))}
+        >
+          {cutMe && solo ? L(lang, 'See your verdict', 'अपना फ़ैसला देखें') : view.phase === 'done' ? L(lang, 'Final table', 'अंतिम तालिका') : L(lang, 'Next round', 'अगला राउंड')}
+        </button>
+        {mini}
+      </div>
+    );
+  }
+
+  // 2. Final table.
+  if (view.phase === 'done') {
+    const tier = !alive ? 'out' : (['leader', 'survived', 'survived', 'ashylum'] as Tier[])[stand.indexOf(me)] ?? 'out';
+    return (
+      <div className={styles.game}>
+        <h3 className={styles.ledgerTitle}>{L(lang, 'Final table', 'अंतिम तालिका')}</h3>
+        <ol className={styles.ledger}>
+          {stand.map((i, k) => (
+            <li key={i} className={`${i === me ? styles.me : ''} ${k >= 4 ? styles.outRow : ''}`}>
+              <span className={styles.lRank}>{k + 1}</span>
+              <span className={styles.lName}>{emoji(i)} {name(i)}</span>
+              <span className={styles.lPersona}>
+                {isHuman(i) ? `${trustPct(view.rep[i])}% ${L(lang, 'trust', 'भरोसा')}` : BOTS[seat(i).bot!].persona}
+              </span>
+              <span className={styles.lPts}>{view.pts[i]}</span>
+            </li>
+          ))}
+        </ol>
+        <p className={styles.note}>{L(lang, 'Personalities revealed. 5th and 6th are eliminated.', 'व्यक्तित्व उजागर। 5वें और 6वें बाहर।')}</p>
+        {onFinish ? (
+          <button className={styles.btnGold} onClick={onFinish}>{L(lang, 'See your verdict', 'अपना फ़ैसला देखें')}</button>
+        ) : (
+          <p className={`${styles.outcome} ${tier === 'out' || tier === 'ashylum' ? styles.outcomeBad : ''}`}>{T[lang].tiers[tier]}</p>
+        )}
+      </div>
+    );
+  }
+
+  // 3. Cut, now watching.
+  if (!alive) {
+    return (
+      <div className={`${styles.game} ${styles.gameDark}`}>
+        <p className={`${styles.outcome} ${styles.outcomeBad}`}>{L(lang, 'You were cut. Watching the table…', 'आप बाहर हैं। तालिका देख रहे हैं…')}</p>
+        <p className={styles.note}>{L(lang, 'Round', 'राउंड')} {view.round}/{ROUNDS}</p>
+        {mini}
+      </div>
+    );
+  }
+
+  const left = Math.max(0, Math.ceil((view.roundStartedAt + MOVE_TIMEOUT_MS - now) / 1000));
+  const waitingFor = view.seats.map((_, i) => i).filter((i) => isHuman(i) && i !== me && opponentOf(view, i) !== null && !view.moved.includes(i));
+  const line = opp !== null ? view.lines[opp] : null;
+
+  // 4. Choose.
+  return (
+    <div className={styles.game}>
+      <div className={styles.hud}>
+        <span>{L(lang, 'Round', 'राउंड')} <b>{view.round}/{ROUNDS}</b></span>
+        <span className={styles.hudMid}>
+          {!solo && now > 0 ? `⏱ ${left}s` : view.round <= CUT_AFTER ? L(lang, `Cut after ${CUT_AFTER}`, `${CUT_AFTER} के बाद कटौती`) : L(lang, 'Final stretch', 'अंतिम दौर')}
+        </span>
+        <span className={styles.hudRight}><b>{view.pts[me]}</b> pts · #{stand.indexOf(me) + 1}</span>
+      </div>
+
+      {opp === null ? (
+        <>
+          <p className={styles.outcome}>{L(lang, 'You sit out this round. Watch the table.', 'इस राउंड आप बाहर बैठे हैं। तालिका देखें।')}</p>
+          {solo ? (
+            <button className={styles.btnGold} onClick={() => onMove(null)}>{L(lang, 'Run the round', 'राउंड चलाएँ')}</button>
+          ) : (
+            <p className={styles.note}>{L(lang, 'Waiting for the others to choose…', 'बाकी के चुनने का इंतज़ार…')}</p>
+          )}
+        </>
+      ) : (
+        <>
+          <div className={styles.faceoff}>
+            <div className={styles.face}>
+              <span className={styles.faceEmoji}>{emoji(me)}</span>
+              <span>{name(me)}</span>
+              {view.myMove && <span className={view.myMove === 'T' ? styles.moveT : styles.moveB}>{moveIcon(view.myMove)} {L(lang, 'locked in', 'तय')}</span>}
+            </div>
+            <span className={styles.vs}>VS</span>
+            <div className={styles.face}>
+              <span className={styles.faceEmoji}>{emoji(opp)}</span>
+              <span>{name(opp)}{isHuman(opp) && <small className={styles.tdDesc}>{L(lang, 'friend', 'दोस्त')}</small>}</span>
+              <span className={styles.repIcons} aria-label="Last public moves">
+                {view.rep[opp].length ? view.rep[opp].slice(-5).map((x, i) => <span key={i}>{moveIcon(x)}</span>) : L(lang, 'no record', 'कोई रिकॉर्ड नहीं')}
+              </span>
+            </div>
+          </div>
+          {!view.myMove && (
+            <p className={styles.bubble}>
+              {line
+                ? `“${lang === 'en' ? line[0] : line[1]}”`
+                : L(lang, 'A real friend. Message them, make a deal — or don’t.', 'असली दोस्त। संदेश भेजें, सौदा करें — या नहीं।')}
+            </p>
+          )}
+          {view.myMove ? (
+            <p className={styles.note}>
+              {waitingFor.length
+                ? L(lang, `Waiting for ${waitingFor.map(name).join(', ')}…`, `${waitingFor.map(name).join(', ')} का इंतज़ार…`)
+                : L(lang, 'Revealing…', 'खुल रहा है…')}
+            </p>
+          ) : (
+            <>
+              <p className={styles.note}>
+                {L(lang, 'Both trust +3 · Betray a truster +5 / −2 · Both betray −2', 'दोनों भरोसा +3 · धोखा +5 / −2 · दोनों धोखा −2')}
+              </p>
+              <div className={styles.choiceRow}>
+                <button className={styles.btnTrust} onClick={() => onMove('T')} disabled={busy}>🤝 {L(lang, 'Trust', 'भरोसा')}</button>
+                <button className={styles.btnBetray} onClick={() => onMove('B')} disabled={busy}>🗡 {L(lang, 'Betray', 'धोखा')}</button>
+              </div>
+            </>
+          )}
+        </>
+      )}
+      {mini}
+    </div>
+  );
+}
+
+
+/* ─────────────────────────── Friend rooms ─────────────────────────── */
+
+interface RoomAuth { code: string; token: string; seat: number }
+
+async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const res = await fetch(API + path, {
+    method: init?.method ?? 'GET',
+    headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
+    body: init?.body ? JSON.stringify(init.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error || 'Network error');
+  return data as T;
+}
+
+const roomLink = (code: string) => `https://khabardarjeeling.in/play/ashylum?room=${code}`;
+
+function FriendsRoom({ lang, initialCode, onLeave }: { lang: Lang; initialCode: string; onLeave: () => void }) {
+  const [auth, setAuth] = useState<RoomAuth | null>(null);
+  const [view, setView] = useState<TableView | null>(null);
+  const [name, setName] = useState('');
+  const [code, setCode] = useState(initialCode);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // Rejoin a room this browser already has a seat in.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(ROOM_KEY) || 'null') as RoomAuth | null;
+        if (saved && (!initialCode || saved.code === initialCode)) setAuth(saved);
+        setName(localStorage.getItem(ROOM_KEY + '-name') || '');
+      } catch { /* ignore */ }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [initialCode]);
+
+  // Poll the room.
+  useEffect(() => {
+    if (!auth) return;
+    let stop = false;
+    const tick = async () => {
+      try {
+        const r = await api<{ seat: number | null; view: TableView }>(`/rooms/${auth.code}?token=${auth.token}`);
+        if (!stop) setView(r.view);
+      } catch (e) {
+        if (!stop && (e as Error).message === 'Room not found') {
+          localStorage.removeItem(ROOM_KEY);
+          setAuth(null);
+          setError(L(lang, 'That room has closed.', 'वह कमरा बंद हो गया।'));
+        }
+      }
+    };
+    tick();
+    const id = window.setInterval(() => document.visibilityState === 'visible' && tick(), 2000);
+    return () => { stop = true; clearInterval(id); };
+  }, [auth, lang]);
+
+  const enter = async (path: string) => {
+    setBusy(true);
+    setError('');
+    try {
+      localStorage.setItem(ROOM_KEY + '-name', name);
+      const r = await api<RoomAuth & { view: TableView }>(path, { method: 'POST', body: { name } });
+      const a = { code: r.code, token: r.token, seat: r.seat };
+      localStorage.setItem(ROOM_KEY, JSON.stringify(a));
+      window.history.replaceState(null, '', `?room=${r.code}`);
+      setAuth(a);
+      setView(r.view);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const post = async (path: string, body: Record<string, unknown>) => {
+    if (!auth) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api<{ view: TableView }>(`/rooms/${auth.code}/${path}`, { method: 'POST', body: { token: auth.token, ...body } });
+      setView(r.view);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const leave = () => {
+    localStorage.removeItem(ROOM_KEY);
+    window.history.replaceState(null, '', window.location.pathname);
+    onLeave();
+  };
+
+  const invite = async () => {
+    if (!auth) return;
+    const text = `Join my Ashylum table — Traitor's Table. Trust me… or don't. Room ${auth.code}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Ashylum', text, url: roomLink(auth.code) }); return; } catch { /* cancelled */ }
+    }
+    window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + roomLink(auth.code)), '_blank', 'noopener');
+  };
+  const copy = async () => {
+    if (!auth) return;
+    try { await navigator.clipboard.writeText(roomLink(auth.code)); setCopied(true); window.setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ }
+  };
+
+  const err = error && <p className={`${styles.note} ${styles.outcomeBad}`}>{error}</p>;
+
+  // Not in a room yet: create or join.
+  if (!auth) {
+    return (
+      <div className={styles.game}>
+        <h3 className={styles.ledgerTitle}>{L(lang, 'Play with friends', 'दोस्तों के साथ खेलें')}</h3>
+        <p className={styles.note}>
+          {L(lang, 'Up to 7 friends at one table, each on their own phone. Empty seats are filled by bots. No login.', '7 दोस्त तक, हर कोई अपने फ़ोन पर। खाली सीटों पर बॉट। कोई लॉगिन नहीं।')}
+        </p>
+        <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={16} placeholder={L(lang, 'Your nickname', 'आपका उपनाम')} aria-label="Your nickname" />
+        {initialCode ? (
+          <button className={styles.btnGold} disabled={busy || !name.trim()} onClick={() => enter(`/rooms/${initialCode}/join`)}>
+            {L(lang, `Join room ${initialCode}`, `कमरा ${initialCode} में जुड़ें`)}
+          </button>
+        ) : (
+          <>
+            <button className={styles.btnGold} disabled={busy || !name.trim()} onClick={() => enter('/rooms')}>
+              {L(lang, 'Create a room', 'कमरा बनाएँ')}
+            </button>
+            <div className={styles.joinRow}>
+              <input className={styles.input} value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))} placeholder={L(lang, 'Room code', 'कमरा कोड')} aria-label="Room code" />
+              <button className={styles.btnGhost} disabled={busy || !name.trim() || code.length !== 6} onClick={() => enter(`/rooms/${code}/join`)}>
+                {L(lang, 'Join', 'जुड़ें')}
+              </button>
+            </div>
+          </>
+        )}
+        {err}
+      </div>
+    );
+  }
+
+  if (!view) return <div className={styles.game}><p className={styles.note}>{L(lang, 'Connecting…', 'जुड़ रहे हैं…')}</p>{err}</div>;
+
+  // Lobby.
+  if (view.phase === 'lobby') {
+    const host = auth.seat === 0;
+    return (
+      <div className={styles.game}>
+        <p className={styles.lotLabel} style={{ textAlign: 'center' }}>{L(lang, 'Room code', 'कमरा कोड')}</p>
+        <div className={styles.roomCode}>{auth.code}</div>
+        <div className={styles.keyRow} style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <button className={styles.btnGold} onClick={invite}>📲 {L(lang, 'Invite friends', 'दोस्तों को बुलाएँ')}</button>
+          <button className={styles.btnGhost} onClick={copy}>{copied ? '✓' : '🔗'} {L(lang, 'Copy link', 'लिंक कॉपी')}</button>
+        </div>
+        <ol className={styles.ledger}>
+          {Array.from({ length: 7 }, (_, i) => view.seats[i]).map((p, i) => (
+            <li key={i} className={i === auth.seat ? styles.me : ''}>
+              <span className={styles.lRank}>{i + 1}</span>
+              <span className={styles.lName}>{p ? `${p.emoji} ${p.name}` : L(lang, '— open seat —', '— खाली सीट —')}</span>
+              <span className={styles.lPersona}>{p ? (i === 0 ? L(lang, 'host', 'होस्ट') : L(lang, 'friend', 'दोस्त')) : L(lang, 'a bot if nobody joins', 'कोई न जुड़े तो बॉट')}</span>
+              <span className={styles.lPts} />
+            </li>
+          ))}
+        </ol>
+        {host ? (
+          <button className={styles.btnRed} disabled={busy || view.seats.length < 2} onClick={() => post('start', {})}>
+            {view.seats.length < 2 ? L(lang, 'Waiting for a friend to join…', 'किसी दोस्त के जुड़ने का इंतज़ार…') : L(lang, `Start with ${view.seats.length} players + ${7 - view.seats.length} bots`, `${view.seats.length} खिलाड़ी + ${7 - view.seats.length} बॉट के साथ शुरू`)}
+          </button>
+        ) : (
+          <p className={styles.note}>{L(lang, 'Waiting for the host to start…', 'होस्ट के शुरू करने का इंतज़ार…')}</p>
+        )}
+        {err}
+        <button className={styles.backBtn} onClick={leave}>{L(lang, 'Leave room', 'कमरा छोड़ें')}</button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <p className={styles.note} style={{ marginBottom: 10 }}>{L(lang, 'Room', 'कमरा')} <b>{auth.code}</b></p>
+      <TableBoard view={view} me={auth.seat} lang={lang} busy={busy} onMove={(m) => m && post('move', { move: m, round: view.round })} />
+      {err}
+      {view.phase === 'done' && (
+        <div className={styles.resultActions}>
+          <button className={styles.btnGhost} onClick={leave}>{L(lang, 'Leave room', 'कमरा छोड़ें')}</button>
+        </div>
+      )}
+    </>
   );
 }
