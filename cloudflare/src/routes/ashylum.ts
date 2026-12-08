@@ -1,0 +1,164 @@
+import { Hono } from 'hono';
+import {
+  MAX_HUMANS, MOVE_TIMEOUT_MS, addHuman, humans, newLobby, resolveRound, startTable, submitMove, viewFor, waitingOn,
+  type Move, type TableState,
+} from '../lib/traitorsTable';
+
+type Bindings = { DB: D1Database; AUTH_JWT_SECRET: string };
+
+export const ashylum = new Hono<{ Bindings: Bindings }>();
+
+// Friend rooms for Traitor's Table, the Ashylum practice game at
+// /play/ashylum. No login: each browser gets a random seat token. Clients
+// poll GET /rooms/:code every couple of seconds; a round resolves as soon as
+// every paired human has moved, or lazily on the next request once
+// MOVE_TIMEOUT_MS has passed (missing moves count as Trust).
+
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const MAX_ROOMS_PER_DAY = 40;
+
+interface Row { code: string; state: string; tokens: string; version: number }
+type Tokens = Record<string, number>;
+
+const rng = () => Math.random();
+function randomString(len: number, alphabet: string): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(len));
+  return [...bytes].map((b) => alphabet[b % alphabet.length]).join('');
+}
+const newToken = () => randomString(32, 'abcdefghijklmnopqrstuvwxyz0123456789');
+const isCode = (c: string) => /^[A-Z0-9]{6}$/.test(c);
+
+async function sha256(text: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function takeLimit(env: Bindings, ip: string | null): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10);
+  const key = await sha256((ip || 'unknown') + '|ashylum|' + env.AUTH_JWT_SECRET);
+  const used = await env.DB.prepare('SELECT count FROM ashylum_limits WHERE ip_hash = ? AND day = ?').bind(key, day).first<{ count: number }>();
+  if ((used?.count || 0) >= MAX_ROOMS_PER_DAY) return false;
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO ashylum_limits (ip_hash, day, count) VALUES (?, ?, 1) ON CONFLICT (ip_hash, day) DO UPDATE SET count = count + 1').bind(key, day),
+    env.DB.prepare("DELETE FROM ashylum_limits WHERE day < date('now', '-3 days')"),
+    env.DB.prepare("DELETE FROM ashylum_rooms WHERE updated_at < datetime('now', '-2 days')"),
+  ]);
+  return true;
+}
+
+async function load(env: Bindings, code: string): Promise<Row | null> {
+  return env.DB.prepare('SELECT code, state, tokens, version FROM ashylum_rooms WHERE code = ?').bind(code).first<Row>();
+}
+
+// Read-modify-write with an optimistic version check, retried on conflict.
+// `change` returns false to leave the row untouched.
+async function mutate(
+  env: Bindings,
+  code: string,
+  change: (s: TableState, t: Tokens) => boolean | string,
+): Promise<{ ok: true; state: TableState; tokens: Tokens } | { ok: false; error: string; status: 400 | 403 | 404 | 409 }> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await load(env, code);
+    if (!row) return { ok: false, error: 'Room not found', status: 404 };
+    const state = JSON.parse(row.state) as TableState;
+    const tokens = JSON.parse(row.tokens) as Tokens;
+    const res = change(state, tokens);
+    if (typeof res === 'string') return { ok: false, error: res, status: 400 };
+    if (!res) return { ok: true, state, tokens };
+    const upd = await env.DB.prepare(
+      "UPDATE ashylum_rooms SET state = ?, tokens = ?, version = version + 1, updated_at = datetime('now') WHERE code = ? AND version = ?",
+    ).bind(JSON.stringify(state), JSON.stringify(tokens), code, row.version).run();
+    if (upd.meta.changes === 1) return { ok: true, state, tokens };
+  }
+  return { ok: false, error: 'Busy, try again', status: 409 };
+}
+
+// Resolves the round if everyone has moved or time ran out.
+function settle(s: TableState, now: number): boolean {
+  if (s.phase !== 'play') return false;
+  if (waitingOn(s).length === 0 || now - s.roundStartedAt > MOVE_TIMEOUT_MS) {
+    resolveRound(s, rng, now);
+    return true;
+  }
+  return false;
+}
+
+const seatOf = (tokens: Tokens, token: unknown) => (typeof token === 'string' && token in tokens ? tokens[token] : null);
+
+ashylum.post('/rooms', async (c) => {
+  const body = await c.req.json<{ name?: string }>().catch(() => ({}) as { name?: string });
+  if (!(await takeLimit(c.env, c.req.header('cf-connecting-ip') ?? null))) return c.json({ error: 'Too many rooms today' }, 429);
+  const state = newLobby(body.name ?? '');
+  const token = newToken();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = randomString(6, CODE_ALPHABET);
+    const ins = await c.env.DB.prepare('INSERT OR IGNORE INTO ashylum_rooms (code, state, tokens) VALUES (?, ?, ?)')
+      .bind(code, JSON.stringify(state), JSON.stringify({ [token]: 0 })).run();
+    if (ins.meta.changes === 1) return c.json({ code, token, seat: 0, view: viewFor(state, 0) });
+  }
+  return c.json({ error: 'Could not open a room' }, 500);
+});
+
+ashylum.post('/rooms/:code/join', async (c) => {
+  const code = c.req.param('code').toUpperCase();
+  if (!isCode(code)) return c.json({ error: 'Room not found' }, 404);
+  const body = await c.req.json<{ name?: string }>().catch(() => ({}) as { name?: string });
+  const token = newToken();
+  let seat: number | null = null;
+  const r = await mutate(c.env, code, (s, t) => {
+    if (s.phase !== 'lobby') return 'This game has already started';
+    if (s.seats.length >= MAX_HUMANS) return 'This room is full';
+    seat = addHuman(s, body.name ?? '');
+    if (seat === null) return 'This room is full';
+    t[token] = seat;
+    return true;
+  });
+  if (!r.ok) return c.json({ error: r.error }, r.status);
+  return c.json({ code, token, seat, view: viewFor(r.state, seat!) });
+});
+
+ashylum.post('/rooms/:code/start', async (c) => {
+  const code = c.req.param('code').toUpperCase();
+  const body = await c.req.json<{ token?: string }>().catch(() => ({}) as { token?: string });
+  let seat: number | null = null;
+  const r = await mutate(c.env, code, (s, t) => {
+    seat = seatOf(t, body.token);
+    if (seat !== 0) return 'Only the host can start';
+    if (s.phase !== 'lobby') return false;
+    if (humans(s).length < 2) return 'Invite at least one friend first';
+    startTable(s, rng, Date.now());
+    return true;
+  });
+  if (!r.ok) return c.json({ error: r.error }, r.status);
+  return c.json({ view: viewFor(r.state, 0) });
+});
+
+ashylum.post('/rooms/:code/move', async (c) => {
+  const code = c.req.param('code').toUpperCase();
+  const body = await c.req.json<{ token?: string; move?: Move; round?: number }>().catch(() => ({}) as { token?: string; move?: Move; round?: number });
+  let seat: number | null = null;
+  const r = await mutate(c.env, code, (s, t) => {
+    seat = seatOf(t, body.token);
+    if (seat === null) return 'Not in this room';
+    if (s.phase !== 'play' || body.round !== s.round) return settle(s, Date.now());
+    if (!submitMove(s, seat, body.move as Move)) return settle(s, Date.now());
+    settle(s, Date.now());
+    return true;
+  });
+  if (!r.ok) return c.json({ error: r.error }, r.status);
+  return c.json({ view: viewFor(r.state, seat!) });
+});
+
+ashylum.get('/rooms/:code', async (c) => {
+  const code = c.req.param('code').toUpperCase();
+  if (!isCode(code)) return c.json({ error: 'Room not found' }, 404);
+  const token = c.req.query('token');
+  let seat: number | null = null;
+  const r = await mutate(c.env, code, (s, t) => {
+    seat = seatOf(t, token);
+    return settle(s, Date.now());
+  });
+  if (!r.ok) return c.json({ error: r.error }, r.status);
+  // Spectators (no token) see the table from an empty seat.
+  return c.json({ seat, view: viewFor(r.state, seat ?? -1) });
+});
