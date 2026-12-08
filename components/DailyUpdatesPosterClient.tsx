@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { forwardRef, useRef, useState } from 'react';
 import Link from 'next/link';
 
 // Routed through /api/image-proxy (same-origin) rather than Appwrite's
@@ -30,6 +30,7 @@ interface Props {
 
 export default function DailyUpdatesPosterClient({ darjeelingArticles, otherDistrictArticles, topHeadline, otherNews }: Props) {
   const posterRef = useRef<HTMLDivElement>(null);
+  const slidesRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadFormat, setDownloadFormat] = useState<'image' | 'pdf' | null>(null);
   const [status, setStatus] = useState('');
@@ -37,7 +38,71 @@ export default function DailyUpdatesPosterClient({ darjeelingArticles, otherDist
   const selectedDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const year = new Date().getFullYear();
 
+  // PNG export: three 1080x1920 (9:16) status slides — top headline,
+  // Darjeeling, and Kalimpong/Kurseong + other news — sized for WhatsApp /
+  // Instagram / Facebook stories. The slides live in an off-screen container;
+  // onclone moves that container on-screen inside html2canvas's cloned
+  // document so it's actually rendered.
+  async function downloadStatusSlides() {
+    const root = slidesRef.current;
+    if (!root) return;
+    setDownloading(true);
+    setDownloadFormat('image');
+    setStatus('Generating status images…');
+    try {
+      const imgs = Array.from(root.querySelectorAll('img'));
+      await Promise.all(imgs.map((img) => (img.complete && img.naturalWidth > 0) ? Promise.resolve() : new Promise((resolve) => {
+        img.addEventListener('load', resolve, { once: true });
+        img.addEventListener('error', resolve, { once: true });
+      })));
+      if ((document as any).fonts?.ready) await (document as any).fonts.ready;
+
+      const html2canvas = (await import('html2canvas')).default;
+      const slides = Array.from(root.querySelectorAll<HTMLElement>('[data-slide]'));
+      const fileDate = selectedDate.replace(/\s+/g, '-');
+
+      for (let i = 0; i < slides.length; i++) {
+        const slide = slides[i];
+        fitSlide(slide);
+        setStatus(`Generating image ${i + 1} of ${slides.length}…`);
+        const canvas = await html2canvas(slide, {
+          backgroundColor: '#fffdf5',
+          scale: 1,
+          width: SLIDE_W,
+          height: SLIDE_H,
+          logging: false,
+          useCORS: true,
+          allowTaint: true,
+          onclone: (doc) => {
+            const wrap = doc.querySelector<HTMLElement>('[data-slides-root]');
+            if (wrap) { wrap.style.left = '0px'; wrap.style.top = '0px'; }
+          },
+        });
+        const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('Canvas export failed');
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `KhabarDarjeeling-Status-${fileDate}-${i + 1}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        // Small gap so browsers don't swallow back-to-back downloads.
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      setStatus(`${slides.length} status images downloaded!`);
+    } catch (err) {
+      console.error('Status download failed:', err);
+      setStatus('Download failed — try again.');
+    }
+    setDownloading(false);
+    setDownloadFormat(null);
+    setTimeout(() => setStatus(''), 4000);
+  }
+
   async function downloadPoster(format: 'image' | 'pdf') {
+    if (format === 'image') return downloadStatusSlides();
     if (!posterRef.current) return;
     setDownloading(true);
     setDownloadFormat(format);
@@ -60,23 +125,14 @@ export default function DailyUpdatesPosterClient({ darjeelingArticles, otherDist
         allowTaint: true,
       });
 
-      if (format === 'image') {
-        const link = document.createElement('a');
-        link.href = canvas.toDataURL('image/png');
-        link.download = `KhabarDarjeeling-DailyUpdates-${selectedDate.replace(/\s+/g, '-')}.png`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      } else {
-        const { jsPDF } = await import('jspdf');
-        const imgData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-        const imgWidth = 210;
-        const imgHeight = (canvas.height * imgWidth) / canvas.width;
-        pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
-        pdf.save(`KhabarDarjeeling-DailyUpdates-${selectedDate.replace(/\s+/g, '-')}.pdf`);
-      }
-      setStatus((format === 'image' ? 'PNG' : 'PDF') + ' downloaded!');
+      const { jsPDF } = await import('jspdf');
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const imgWidth = 210;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+      pdf.save(`KhabarDarjeeling-DailyUpdates-${selectedDate.replace(/\s+/g, '-')}.pdf`);
+      setStatus('PDF downloaded!');
     } catch (err) {
       console.error('Download failed:', err);
       setStatus('Download failed — try again.');
@@ -145,7 +201,7 @@ export default function DailyUpdatesPosterClient({ darjeelingArticles, otherDist
             className="du-btn"
             style={{ backgroundColor: downloading ? '#9ca3af' : '#d97706', cursor: downloading ? 'default' : 'pointer' }}
           >
-            {downloading && downloadFormat === 'image' ? '⏳' : '⬇️'} Download as PNG
+            {downloading && downloadFormat === 'image' ? '⏳' : '⬇️'} Download Status PNGs (3)
           </button>
           <button
             onClick={() => downloadPoster('pdf')}
@@ -156,7 +212,7 @@ export default function DailyUpdatesPosterClient({ darjeelingArticles, otherDist
             {downloading && downloadFormat === 'pdf' ? '⏳' : '⬇️'} Download as PDF
           </button>
         </div>
-        <span style={{ fontSize: '13px', color: '#4b5563' }}>{status || 'Save as poster image or PDF'}</span>
+        <span style={{ fontSize: '13px', color: '#4b5563' }}>{status || '3 status images (9:16) or a full PDF poster'}</span>
       </div>
 
       {/* Poster */}
@@ -233,8 +289,19 @@ export default function DailyUpdatesPosterClient({ darjeelingArticles, otherDist
         </div>
       </div>
 
+      <StatusSlides
+        ref={slidesRef}
+        date={selectedDate}
+        topHeadline={topHeadline}
+        headlineImg={headlineImg}
+        headlineDesc={shortDescription(topHeadline)}
+        darjeelingArticles={darjeelingArticles.filter((a) => a.$id !== topHeadline?.$id)}
+        otherDistrictArticles={otherDistrictArticles.filter((a) => a.$id !== topHeadline?.$id)}
+        otherNews={otherNews}
+      />
+
       <div style={{ maxWidth: '900px', margin: '20px auto 0', backgroundColor: 'white', padding: '14px 18px', borderRadius: '8px', borderLeft: '4px solid #f59e0b', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', fontSize: '13px', color: '#374151' }}>
-        <strong>💡 Tip:</strong> Download as PNG to share on WhatsApp, Facebook, or Instagram, or PDF for printing.
+        <strong>💡 Tip:</strong> Download Status PNGs for 3 ready-to-post 9:16 images for WhatsApp status and Instagram/Facebook stories — post them in order 1 → 3. Use PDF for printing.
       </div>
 
       <div style={{ maxWidth: '900px', margin: '14px auto 0', textAlign: 'center' }}>
@@ -265,3 +332,159 @@ function NewsColumn({ title, articles }: { title: string; articles: any[] }) {
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Status slides (PNG export)
+// ---------------------------------------------------------------------------
+
+const SLIDE_W = 1080;
+const SLIDE_H = 1920;
+
+// Shrinks a slide's headline text step by step until everything fits inside
+// 1920px, since headline counts and lengths change every day.
+function fitSlide(slide: HTMLElement) {
+  const max = Number(slide.dataset.fsMax || 44);
+  const min = Number(slide.dataset.fsMin || 22);
+  for (let fs = max; fs >= min; fs -= 1) {
+    slide.style.setProperty('--fs', fs + 'px');
+    slide.style.setProperty('--pad', Math.max(6, Math.round(fs * 0.4)) + 'px');
+    if (slide.scrollHeight <= SLIDE_H) break;
+  }
+}
+
+const SLIDE_CSS = `
+  .st-root { position: fixed; left: -20000px; top: 0; z-index: -1; pointer-events: none; }
+  .st-slide { position: relative; width: ${SLIDE_W}px; height: ${SLIDE_H}px; overflow: hidden; background: #fffdf5; color: #1f2937; display: flex; flex-direction: column; font-family: var(--font-inter), var(--font-noto-sans-dev), system-ui, sans-serif; margin-bottom: 20px; }
+  .st-slide * { box-sizing: border-box; }
+  .st-page { position: absolute; top: 30px; right: 36px; font-size: 28px; font-weight: 800; color: #94a3b8; }
+  .st-head { background: #fff; text-align: center; padding: 70px 40px 40px; border-bottom: 10px solid #f39200; }
+  .st-head h1 { margin: 0; font-size: 96px; line-height: 1.1; font-weight: 900; letter-spacing: -2px; color: #1e293b; }
+  .st-assoc { font-size: 36px; color: #475569; margin-top: 10px; font-weight: 500; }
+  .st-assoc b { color: #c2410c; font-weight: 800; }
+  .st-date { margin-top: 22px; display: inline-block; background: #1e293b; color: #fff; font-size: 34px; font-weight: 700; padding: 12px 34px; border-radius: 50px; }
+  .st-main { flex: 1; padding: 40px 46px 28px; display: flex; flex-direction: column; justify-content: center; gap: 28px; }
+  .st-sec { border: 5px solid #fbbf24; border-radius: 16px; overflow: hidden; background: #fffbeb; }
+  .st-sec h2 { margin: 0; background: #fcd34d; font-size: 36px; font-weight: 900; letter-spacing: 2px; padding: 18px 30px; color: #1e293b; }
+  .st-sec.red { border-color: #dc2626; background: #fff; }
+  .st-sec.red h2 { background: #dc2626; color: #fff; }
+  .st-sec.dark { border-color: #1e293b; background: #fff; }
+  .st-sec.dark h2 { background: #1e293b; color: #fff; }
+  .st-sec ul { list-style: none; margin: 0; padding: 10px 30px 12px; }
+  .st-sec li { position: relative; padding: var(--pad, 16px) 0 var(--pad, 16px) 40px; font-size: var(--fs, 40px); line-height: 1.3; font-weight: 600; border-bottom: 2px dashed #fde68a; }
+  .st-sec li:last-child { border-bottom: none; }
+  .st-dot { position: absolute; left: 4px; top: calc(var(--pad, 16px) + 0.45em); width: 16px; height: 16px; border-radius: 50%; background: #ea580c; }
+  .st-sec.dark li { border-bottom-color: #e2e8f0; }
+  .st-sec.dark .st-dot { background: #1e293b; }
+  .st-empty { font-size: 30px; color: #a3824a; padding: 24px 0; }
+  .st-banner { width: 100%; max-height: 700px; overflow: hidden; background: #d1d5db; }
+  .st-banner img { width: 100%; height: auto; display: block; }
+  .st-banner-ph { height: 480px; background: linear-gradient(135deg, #c41e3a, #a01830); display: flex; align-items: center; justify-content: center; font-size: 120px; opacity: 0.6; }
+  .st-tl { padding: 30px 36px 36px; }
+  .st-tl h3 { margin: 0; font-size: var(--fs, 58px); line-height: 1.15; font-weight: 900; color: #1e293b; letter-spacing: -1px; }
+  .st-tl p { font-size: 32px; line-height: 1.45; color: #475569; margin: 20px 0 0; }
+  .st-foot { background: #1e293b; color: #fff; text-align: center; padding: 34px 30px; }
+  .st-site { font-size: 40px; font-weight: 800; color: #fbbf24; }
+  .st-sub { font-size: 28px; margin-top: 8px; color: #cbd5e1; }
+`;
+
+function SlideHead({ n, total, date }: { n: number; total: number; date: string }) {
+  return (
+    <>
+      <div className="st-page">{n}/{total}</div>
+      <div className="st-head">
+        <h1>DAILY UPDATES</h1>
+        <div className="st-assoc">In Association with <b>Khabar Darjeeling</b></div>
+        <div className="st-date">📅 {date}</div>
+      </div>
+    </>
+  );
+}
+
+function SlideFoot() {
+  return (
+    <div className="st-foot">
+      <div className="st-site">khabardarjeeling.in</div>
+      <div className="st-sub">Bringing you daily updates from Darjeeling and beyond</div>
+    </div>
+  );
+}
+
+function SlideSection({ title, articles, variant = '' }: { title: string; articles: any[]; variant?: string }) {
+  return (
+    <div className={'st-sec ' + variant}>
+      <h2>• {title} •</h2>
+      <ul>
+        {articles.length === 0 ? (
+          <li className="st-empty" style={{ border: 'none' }}>No recent stories yet.</li>
+        ) : articles.map((a) => (
+          <li key={a.$id}><span className="st-dot" />{a.title}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+interface SlidesProps {
+  date: string;
+  topHeadline: any;
+  headlineImg: string;
+  headlineDesc: string;
+  darjeelingArticles: any[];
+  otherDistrictArticles: any[];
+  otherNews: any[];
+}
+
+const StatusSlides = forwardRef<HTMLDivElement, SlidesProps>(function StatusSlides(
+  { date, topHeadline, headlineImg, headlineDesc, darjeelingArticles, otherDistrictArticles, otherNews },
+  ref,
+) {
+  const total = 3;
+  return (
+    <div ref={ref} className="st-root" data-slides-root aria-hidden="true">
+      <style>{SLIDE_CSS}</style>
+
+      {/* 1 — Top headline */}
+      <div className="st-slide" data-slide data-fs-max="58" data-fs-min="36">
+        <SlideHead n={1} total={total} date={date} />
+        <div className="st-main">
+          <div className="st-sec red">
+            <h2>📈 TOP HEADLINE OF THE DAY</h2>
+            {topHeadline ? (
+              <>
+                <div className="st-banner">
+                  {headlineImg ? <img src={headlineImg} alt="" /> : <div className="st-banner-ph">📰</div>}
+                </div>
+                <div className="st-tl">
+                  <h3>{topHeadline.title}</h3>
+                  {headlineDesc && <p>{headlineDesc}</p>}
+                </div>
+              </>
+            ) : (
+              <div className="st-tl"><p>No headline available yet.</p></div>
+            )}
+          </div>
+        </div>
+        <SlideFoot />
+      </div>
+
+      {/* 2 — Darjeeling */}
+      <div className="st-slide" data-slide data-fs-max="44" data-fs-min="26">
+        <SlideHead n={2} total={total} date={date} />
+        <div className="st-main">
+          <SlideSection title="DARJEELING" articles={darjeelingArticles} />
+        </div>
+        <SlideFoot />
+      </div>
+
+      {/* 3 — Kalimpong, Kurseong & beyond + other news */}
+      <div className="st-slide" data-slide data-fs-max="34" data-fs-min="22">
+        <SlideHead n={3} total={total} date={date} />
+        <div className="st-main">
+          <SlideSection title="KALIMPONG, KURSEONG & BEYOND" articles={otherDistrictArticles} />
+          {otherNews.length > 0 && <SlideSection title="IN OTHER NEWS" articles={otherNews} variant="dark" />}
+        </div>
+        <SlideFoot />
+      </div>
+    </div>
+  );
+});
