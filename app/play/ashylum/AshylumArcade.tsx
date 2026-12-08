@@ -8,6 +8,10 @@ import {
   BOTS, CUT_AFTER, MOVE_TIMEOUT_MS, PAY, ROUNDS, opponentOf, resolveRound, soloTable, standings, submitMove, tierOf, viewFor,
   type Move, type TableState, type TableView,
 } from '@/lib/traitorsTable';
+import {
+  AUCTION_BOTS, AUCTION_SEATS, BID_TIMEOUT_MS, auctionStandings, auctionTier, auctionView, resolveLot, soloAuction, submitBid,
+  type AuctionState, type AuctionView, type Lot,
+} from '@/lib/bloodAuction';
 
 type GameId = 'cipher' | 'auction' | 'traitor';
 type Lang = 'en' | 'hi';
@@ -147,13 +151,11 @@ function buzz(pattern: number | number[]) {
   if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(pattern);
 }
 
-const rankTier = (rank: number, leader: number, survive: number, ashylum: number): Tier =>
-  rank <= leader ? 'leader' : rank <= survive ? 'survived' : rank <= ashylum ? 'ashylum' : 'out';
-
 export default function AshylumArcade() {
   const [lang, setLang] = useState<Lang>('en');
   const [view, setView] = useState<'menu' | 'friends' | GameId>('menu');
   const [roomCode, setRoomCode] = useState('');
+  const [friendsGame, setFriendsGame] = useState<FriendsGame>('traitor');
   const [best, setBest] = useState<Record<GameId, number>>({ cipher: 0, auction: 0, traitor: 0 });
   const [result, setResult] = useState<Result | null>(null);
   const [round, setRound] = useState(0); // remount key so "Play again" starts fresh
@@ -209,7 +211,7 @@ export default function AshylumArcade() {
     window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url), '_blank', 'noopener');
   };
 
-  const game = view === 'menu' ? null : GAMES.find((g) => g.id === (view === 'friends' ? 'traitor' : view))!;
+  const game = view === 'menu' ? null : GAMES.find((g) => g.id === (view === 'friends' ? friendsGame : view))!;
   const end = (g: GameId): EndFn => (s, tier, d) => finish(g, s, tier, d);
 
   return (
@@ -256,8 +258,8 @@ export default function AshylumArcade() {
             <button className={styles.friendsCta} onClick={() => { setRoomCode(''); setView('friends'); }}>
               <span aria-hidden="true">👥</span>
               <span>
-                <b>{L(lang, "Play Traitor's Table with friends", 'दोस्तों के साथ ट्रेटर्स टेबल खेलें')}</b>
-                <small>{L(lang, 'Make a room, share the link on WhatsApp, up to 7 players.', 'कमरा बनाएँ, WhatsApp पर लिंक भेजें, 7 खिलाड़ी तक।')}</small>
+                <b>{L(lang, 'Play with friends', 'दोस्तों के साथ खेलें')}</b>
+                <small>{L(lang, "Blood Auction or Traitor's Table. Make a room, share the link on WhatsApp.", 'ब्लड ऑक्शन या ट्रेटर्स टेबल। कमरा बनाएँ, WhatsApp पर लिंक भेजें।')}</small>
               </span>
               <span aria-hidden="true">→</span>
             </button>
@@ -298,7 +300,7 @@ export default function AshylumArcade() {
                 </div>
               </div>
             ) : view === 'friends' ? (
-              <FriendsRoom key={roomCode || 'new'} lang={lang} initialCode={roomCode} onLeave={() => { setRoomCode(''); setView('menu'); }} />
+              <FriendsRoom key={roomCode || 'new'} lang={lang} game={friendsGame} onGame={setFriendsGame} initialCode={roomCode} onLeave={() => { setRoomCode(''); setView('menu'); }} />
             ) : showRules ? (
               <div className={`${styles.game} ${game!.dark ? styles.gameDark : ''}`}>
                 <h3 className={styles.ledgerTitle}>{t.rules}</h3>
@@ -306,10 +308,10 @@ export default function AshylumArcade() {
                   {game!.rules[lang].map((r) => <li key={r}>{r}</li>)}
                 </ol>
                 <button className={game!.dark ? styles.btnRed : styles.btnGold} onClick={() => setShowRules(false)}>
-                  {view === 'traitor' ? L(lang, 'Play solo vs bots', 'बॉट्स के ख़िलाफ़ अकेले खेलें') : L(lang, 'I understand — begin', 'समझ गया — शुरू करें')}
+                  {view === 'traitor' || view === 'auction' ? L(lang, 'Play solo vs bots', 'बॉट्स के ख़िलाफ़ अकेले खेलें') : L(lang, 'I understand — begin', 'समझ गया — शुरू करें')}
                 </button>
-                {view === 'traitor' && (
-                  <button className={styles.btnGhost} onClick={() => { setRoomCode(''); setView('friends'); }}>
+                {(view === 'traitor' || view === 'auction') && (
+                  <button className={styles.btnGhost} onClick={() => { setFriendsGame(view); setRoomCode(''); setView('friends'); }}>
                     👥 {L(lang, 'Play with friends', 'दोस्तों के साथ खेलें')}
                   </button>
                 )}
@@ -502,158 +504,182 @@ function CipherLock({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
 }
 
 /* ─────────────────────────── Blood Auction (strategy) ─────────────────────────── */
-
-interface Lot { v: number; cursed: boolean }
-type Persona = 'you' | 'bull' | 'hoarder' | 'fox' | 'mouse';
-const BIDDERS: { p: Persona; name: string; emoji: string; desc: string }[] = [
-  { p: 'you', name: 'You', emoji: '🫵', desc: '' },
-  { p: 'bull', name: 'Vikram', emoji: '🐂', desc: 'The Bull — spends hard and early' },
-  { p: 'hoarder', name: 'Meera', emoji: '🐉', desc: 'The Dragon — hoards for the biggest lots' },
-  { p: 'fox', name: 'Tashi', emoji: '🦊', desc: 'The Fox — reads past bids, bids just enough' },
-  { p: 'mouse', name: 'Nima', emoji: '🐭', desc: 'The Mouse — cheap, steady, hard to shake' },
-];
-const START_CHIPS = 100;
-const makeLots = (): Lot[] => shuffle([...[2, 3, 5, 8, 13, 21].map((v) => ({ v, cursed: false })), { v: -8, cursed: true }, { v: -8, cursed: true }]);
-
-function botBid(p: Persona, lot: Lot, chips: number, lots: Lot[], idx: number, history: number[][]): number {
-  if (chips <= 0) return 0;
-  const rest = lots.slice(idx);
-  if (lot.cursed) {
-    const base = { bull: 4, hoarder: 2, fox: 5, mouse: 3, you: 0 }[p];
-    return Math.min(chips, base + randInt(5));
-  }
-  const cursesAhead = rest.filter((l) => l.cursed).length;
-  const budget = Math.max(0, chips - Math.min(chips, cursesAhead * 5));
-  const posLeft = rest.filter((l) => !l.cursed).reduce((s, l) => s + l.v, 0);
-  if (posLeft === lot.v) return budget; // last real lot: all in
-  const share = lot.v / posLeft;
-  const biggest = Math.max(...rest.filter((l) => !l.cursed).map((l) => l.v));
-  if (p === 'fox') {
-    // Fox estimates the field from past winning bids, scaled by value.
-    const past = history.filter((h) => h.length).map((h) => Math.max(...h));
-    const avgWin = past.length ? past.reduce((a, b) => a + b, 0) / past.length : 18;
-    return Math.max(0, Math.min(budget, Math.round(avgWin * (lot.v / 8)) + 1 + randInt(4)));
-  }
-  let mult = 1;
-  if (p === 'bull') mult = Math.max(1, 1.9 - idx * 0.15);
-  if (p === 'hoarder') mult = lot.v === biggest ? 1.6 : lot.v >= 13 ? 1.2 : 0.3;
-  if (p === 'mouse') mult = 0.85;
-  const bid = Math.round(budget * share * mult * (0.75 + rand() * 0.5));
-  return Math.max(0, Math.min(budget, bid));
-}
+// Rules live in lib/bloodAuction.ts, shared with the Worker that runs friend rooms.
 
 function BloodAuction({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
-  const [lots] = useState<Lot[]>(makeLots);
-  const [idx, setIdx] = useState(0);
-  const [chips, setChips] = useState<number[]>(() => BIDDERS.map(() => START_CHIPS));
-  const [pts, setPts] = useState<number[]>(() => BIDDERS.map(() => 0));
+  const [s, setS] = useState<AuctionState>(() => soloAuction('You', rand, 0));
+  const bid = (n: number) => {
+    const next: AuctionState = structuredClone(s);
+    submitBid(next, 0, n);
+    resolveLot(next, rand, 0);
+    const r = next.last!;
+    buzz(r.winner === 0 ? [30, 30, 30] : r.cursed.includes(0) ? [150] : 20);
+    setS(next);
+  };
+  const finish = () => {
+    const rank = auctionStandings(s).indexOf(0) + 1;
+    onEnd(s.pts[0], auctionTier(s, 0), `You finished #${rank} of 5 with ${s.pts[0]} points and ${s.chips[0]} chips unspent.`);
+  };
+  return <AuctionBoard view={auctionView(s, 0)} me={0} lang={lang} solo onBid={bid} onFinish={finish} />;
+}
+
+function AuctionBoard({
+  view, me, lang, solo, busy, onBid, onFinish,
+}: {
+  view: AuctionView; me: number; lang: Lang; solo?: boolean; busy?: boolean;
+  onBid: (n: number) => void; onFinish?: () => void;
+}) {
+  const [seen, setSeen] = useState(0); // lots whose results this player has looked at
   const [bid, setBid] = useState(0);
-  const [history, setHistory] = useState<number[][]>([]);
-  const [reveal, setReveal] = useState<{ bids: number[]; winner: number | null; payers: number[]; cursed: number[] } | null>(null);
-  const lot = lots[idx];
-  const last = idx === lots.length - 1;
+  const [now, setNow] = useState(0);
+  const order = auctionStandings(view);
+  const myRank = order.indexOf(me) + 1;
+  const name = (i: number) => (i === me ? L(lang, 'You', 'आप') : view.seats[i].name);
+  const isHuman = (i: number) => view.seats[i].bot === null;
 
-  const seal = () => {
-    const bids = BIDDERS.map((b, i) => (i === 0 ? Math.min(bid, chips[0]) : botBid(b.p, lot, chips[i], lots, idx, history)));
-    const nc = [...chips];
-    const np = [...pts];
-    let winner: number | null = null;
-    let payers: number[] = [];
-    let cursed: number[] = [];
-    const who = (v: number) => bids.map((b, i) => (b === v ? i : -1)).filter((i) => i >= 0);
-    if (lot.cursed) {
-      payers = bids.map((_, i) => i);
-      cursed = who(Math.min(...bids));
-      cursed.forEach((i) => (np[i] += lot.v));
-    } else {
-      const levels = [...new Set(bids)].sort((a, b) => b - a);
-      const top = levels[0];
-      if (top > 0) {
-        const tops = who(top);
-        if (tops.length === 1) {
-          winner = tops[0];
-          np[winner] += lot.v;
-          const second = levels[1] ?? 0;
-          payers = [winner, ...(second > 0 ? who(second) : [])];
-        } else {
-          payers = tops;
-        }
-      }
-    }
-    payers.forEach((i) => (nc[i] -= bids[i]));
-    buzz(winner === 0 ? [30, 30, 30] : cursed.includes(0) ? [150] : 20);
-    setChips(nc);
-    setPts(np);
-    setHistory([...history, lot.cursed ? [] : bids]);
-    setReveal({ bids, winner, payers, cursed });
-  };
+  useEffect(() => {
+    if (solo || view.phase !== 'play') return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [solo, view.phase]);
 
-  const order = BIDDERS.map((_, i) => i).sort((a, b) => pts[b] - pts[a] || chips[b] - chips[a] || (a === 0 ? 1 : b === 0 ? -1 : 0));
-  const myRank = order.indexOf(0) + 1;
-
-  const next = () => {
-    if (last) {
-      onEnd(pts[0], rankTier(myRank, 1, 2, 3), `You finished #${myRank} of 5 with ${pts[0]} points and ${chips[0]} chips unspent.`);
-      return;
-    }
-    setIdx(idx + 1);
-    setBid(0);
-    setReveal(null);
-  };
-
-  const maxBid = chips[0];
+  const last = view.last;
+  const reveal = last && last.index >= seen ? last : null;
+  const maxBid = view.chips[me] ?? 0;
   const step = (d: number) => setBid((b) => Math.max(0, Math.min(maxBid, b + d)));
 
-  let outcome = '';
-  let bad = false;
+  const table = (
+    <table className={styles.table}>
+      <thead>
+        <tr>
+          <th>{L(lang, 'Player', 'खिलाड़ी')}</th>
+          <th>{L(lang, 'Pts', 'अंक')}</th>
+          <th>{L(lang, 'Chips', 'चिप्स')}</th>
+          <th>{reveal ? L(lang, 'Bid', 'बोली') : ''}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {order.map((i) => (
+          <tr key={i} className={i === me ? styles.trMe : ''}>
+            <td>
+              {view.seats[i].emoji} {name(i)}
+              {isHuman(i) && i !== me && <small className={styles.tdDesc}>{L(lang, 'friend', 'दोस्त')}{!solo && view.phase === 'play' && !reveal && view.moved.includes(i) ? ' · ✓ ' + L(lang, 'sealed', 'लगाई') : ''}</small>}
+              {view.phase === 'done' && !isHuman(i) && <small className={styles.tdDesc}>{AUCTION_BOTS[view.seats[i].bot!].desc}</small>}
+            </td>
+            <td>{view.pts[i]}</td>
+            <td>{view.chips[i]}</td>
+            <td className={reveal?.payers.includes(i) ? styles.tdPaid : ''}>
+              {reveal ? `${reveal.bids[i]}${reveal.payers.includes(i) ? ' 🩸' : ''}` : ''}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+
+  const lotCard = (lot: Lot) => (
+    <div className={`${styles.lot} ${lot.cursed ? styles.lotCursed : ''}`}>
+      <span className={styles.lotLabel}>{lot.cursed ? L(lang, '☠ Cursed lot', '☠ शापित लॉट') : L(lang, 'Lot value', 'लॉट मूल्य')}</span>
+      <span className={styles.lotValue}>{lot.v > 0 ? '+' : ''}{lot.v}</span>
+      <span className={styles.lotRule}>
+        {lot.cursed
+          ? L(lang, 'Everyone pays. Lowest bid takes the curse.', 'सब चुकाते हैं। सबसे कम बोली को शाप।')
+          : L(lang, 'Top bid wins. Top two both pay.', 'सबसे ऊँची बोली जीतती है। शीर्ष दो चुकाते हैं।')}
+      </span>
+    </div>
+  );
+
+  const hud = (lotNo: number, extra?: string) => (
+    <div className={styles.hud}>
+      <span>{L(lang, 'Lot', 'लॉट')} <b>{lotNo}/{view.totalLots}</b></span>
+      <span className={styles.hudMid}>{extra ?? `#${myRank}`}</span>
+      <span className={styles.hudRight}><b>{view.chips[me]}</b> {L(lang, 'chips', 'चिप्स')}</span>
+    </div>
+  );
+
+  // 1. Results of the lot that just closed.
   if (reveal) {
+    const lot = reveal.lot;
+    let outcome: string;
+    let bad = false;
     if (lot.cursed) {
-      bad = reveal.cursed.includes(0);
+      bad = reveal.cursed.includes(me);
       outcome = bad
         ? L(lang, `☠ You take the curse (${lot.v})`, `☠ आपको शाप मिला (${lot.v})`)
-        : `☠ ${reveal.cursed.map((i) => BIDDERS[i].name).join(', ')} ${L(lang, 'take the curse', 'को शाप मिला')}`;
+        : `☠ ${reveal.cursed.map(name).join(', ')} ${L(lang, reveal.cursed.length === 1 ? 'takes the curse' : 'take the curse', 'को शाप मिला')}`;
     } else if (reveal.winner === null) {
-      bad = reveal.payers.includes(0);
+      bad = reveal.payers.includes(me);
       outcome = reveal.payers.length ? L(lang, 'Tie at the top — nobody wins, they still pay', 'बराबरी — कोई नहीं जीता') : L(lang, 'No bids', 'कोई बोली नहीं');
-    } else if (reveal.winner === 0) {
+    } else if (reveal.winner === me) {
       outcome = L(lang, `You win +${lot.v}`, `आप जीते +${lot.v}`);
     } else {
-      bad = reveal.payers.includes(0);
-      outcome = `${BIDDERS[reveal.winner].emoji} ${BIDDERS[reveal.winner].name} ${L(lang, 'wins', 'जीता')} +${lot.v}${bad ? L(lang, ' — you paid as runner-up', ' — आपने दूसरे स्थान पर चुकाया') : ''}`;
+      bad = reveal.payers.includes(me);
+      outcome = `${view.seats[reveal.winner].emoji} ${name(reveal.winner)} ${L(lang, 'wins', 'जीता')} +${lot.v}${bad ? L(lang, ' — you paid as runner-up', ' — आपने दूसरे स्थान पर चुकाया') : ''}`;
     }
+    const ended = view.phase === 'done';
+    return (
+      <div className={`${styles.game} ${styles.gameDark}`}>
+        {hud(reveal.index + 1, L(lang, 'Bids open', 'बोलियाँ खुलीं'))}
+        {lotCard(lot)}
+        <p className={`${styles.outcome} ${bad ? styles.outcomeBad : ''}`}>{outcome}</p>
+        <button
+          className={styles.btnGold}
+          onClick={() => {
+            setBid(0);
+            setSeen(reveal.index + 1);
+          }}
+        >
+          {ended ? L(lang, 'Final standings', 'अंतिम स्थिति') : L(lang, 'Next lot', 'अगला लॉट')}
+        </button>
+        {table}
+      </div>
+    );
   }
 
+  // 2. Final standings.
+  if (view.phase === 'done') {
+    const tier = auctionTier(view, me);
+    return (
+      <div className={`${styles.game} ${styles.gameDark}`}>
+        <h3 className={styles.ledgerTitle}>{L(lang, 'Final standings', 'अंतिम स्थिति')}</h3>
+        {table}
+        <p className={styles.note}>{L(lang, '1st leads · 2nd survives · 3rd falls to the Ashylum · 4th and 5th are out.', '1 = नेता · 2 = बच गए · 3 = ऐशाइलम · 4, 5 = बाहर।')}</p>
+        {onFinish ? (
+          <button className={styles.btnGold} onClick={onFinish}>{L(lang, 'See your verdict', 'अपना फ़ैसला देखें')}</button>
+        ) : (
+          <p className={`${styles.outcome} ${tier === 'out' || tier === 'ashylum' ? styles.outcomeBad : ''}`}>{T[lang].tiers[tier]}</p>
+        )}
+      </div>
+    );
+  }
+
+  if (!view.lot) return null;
+  const left = Math.max(0, Math.ceil((view.roundStartedAt + BID_TIMEOUT_MS - now) / 1000));
+  const waitingFor = view.seats.map((_, i) => i).filter((i) => isHuman(i) && i !== me && !view.moved.includes(i));
+
+  // 3. Bid on the current lot.
   return (
     <div className={`${styles.game} ${styles.gameDark}`}>
-      <div className={styles.hud}>
-        <span>{L(lang, 'Lot', 'लॉट')} <b>{idx + 1}/{lots.length}</b></span>
-        <span className={styles.hudMid}>#{myRank}</span>
-        <span className={styles.hudRight}><b>{chips[0]}</b> {L(lang, 'chips', 'चिप्स')}</span>
-      </div>
-
-      <div className={`${styles.lot} ${lot.cursed ? styles.lotCursed : ''}`}>
-        <span className={styles.lotLabel}>{lot.cursed ? L(lang, '☠ Cursed lot', '☠ शापित लॉट') : L(lang, 'Lot value', 'लॉट मूल्य')}</span>
-        <span className={styles.lotValue}>{lot.v > 0 ? '+' : ''}{lot.v}</span>
-        <span className={styles.lotRule}>
-          {lot.cursed
-            ? L(lang, 'Everyone pays. Lowest bid takes the curse.', 'सब चुकाते हैं। सबसे कम बोली को शाप।')
-            : L(lang, 'Top bid wins. Top two both pay.', 'सबसे ऊँची बोली जीतती है। शीर्ष दो चुकाते हैं।')}
-        </span>
-      </div>
-
+      {hud(view.index + 1, !solo && now > 0 ? `⏱ ${left}s` : undefined)}
+      {lotCard(view.lot)}
       <div className={styles.lotsLeft} aria-label="Lots still to come">
-        {lots.slice(idx + 1).map((l) => l).sort((a, b) => b.v - a.v).map((l, i) => (
+        {view.upcoming.map((l, i) => (
           <span key={i} className={`${styles.lotChip} ${l.cursed ? styles.lotChipCursed : ''}`}>{l.cursed ? '☠' : l.v}</span>
         ))}
-        {last && <span className={styles.note}>{L(lang, 'Final lot', 'अंतिम लॉट')}</span>}
+        {view.upcoming.length === 0 && <span className={styles.note}>{L(lang, 'Final lot', 'अंतिम लॉट')}</span>}
       </div>
 
-      {!reveal ? (
+      {view.myBid !== null ? (
+        <p className={styles.note}>
+          🩸 {L(lang, `Bid sealed: ${view.myBid}.`, `बोली लगाई: ${view.myBid}।`)}{' '}
+          {waitingFor.length ? L(lang, `Waiting for ${waitingFor.map(name).join(', ')}…`, `${waitingFor.map(name).join(', ')} का इंतज़ार…`) : L(lang, 'Opening bids…', 'बोलियाँ खुल रही हैं…')}
+        </p>
+      ) : (
         <>
           <div className={styles.bidBox}>
             <button className={styles.stepBtn} onClick={() => step(-5)} aria-label="Minus 5">−5</button>
             <button className={styles.stepBtn} onClick={() => step(-1)} aria-label="Minus 1">−1</button>
-            <span className={styles.bidValue}>{bid}</span>
+            <span className={styles.bidValue}>{Math.min(bid, maxBid)}</span>
             <button className={styles.stepBtn} onClick={() => step(1)} aria-label="Plus 1">+1</button>
             <button className={styles.stepBtn} onClick={() => step(5)} aria-label="Plus 5">+5</button>
           </div>
@@ -666,42 +692,10 @@ function BloodAuction({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
             className={styles.range}
             aria-label="Your bid"
           />
-          <button className={styles.btnRed} onClick={seal}>{L(lang, 'Seal bid', 'बोली लगाएँ')}</button>
-        </>
-      ) : (
-        <>
-          <p className={`${styles.outcome} ${bad ? styles.outcomeBad : ''}`}>{outcome}</p>
-          <button className={styles.btnGold} onClick={next}>
-            {last ? L(lang, 'See your verdict', 'अपना फ़ैसला देखें') : L(lang, 'Next lot', 'अगला लॉट')}
-          </button>
+          <button className={styles.btnRed} disabled={busy} onClick={() => onBid(Math.min(bid, maxBid))}>{L(lang, 'Seal bid', 'बोली लगाएँ')}</button>
         </>
       )}
-
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th>{L(lang, 'Player', 'खिलाड़ी')}</th>
-            <th>{L(lang, 'Pts', 'अंक')}</th>
-            <th>{L(lang, 'Chips', 'चिप्स')}</th>
-            <th>{reveal ? L(lang, 'Bid', 'बोली') : ''}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {order.map((i) => (
-            <tr key={i} className={i === 0 ? styles.trMe : ''}>
-              <td>
-                {BIDDERS[i].emoji} {i === 0 ? L(lang, 'You', 'आप') : BIDDERS[i].name}
-                {last && reveal && i !== 0 && <small className={styles.tdDesc}>{BIDDERS[i].desc}</small>}
-              </td>
-              <td>{pts[i]}</td>
-              <td>{chips[i]}</td>
-              <td className={reveal?.payers.includes(i) ? styles.tdPaid : ''}>
-                {reveal ? `${reveal.bids[i]}${reveal.payers.includes(i) ? ' 🩸' : ''}` : ''}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {table}
     </div>
   );
 }
@@ -946,6 +940,9 @@ function TableBoard({
 /* ─────────────────────────── Friend rooms ─────────────────────────── */
 
 interface RoomAuth { code: string; token: string; seat: number }
+type FriendsGame = 'traitor' | 'auction';
+type RoomView = TableView | AuctionView;
+const isAuctionView = (v: RoomView): v is AuctionView => (v as AuctionView).game === 'auction';
 
 async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(API + path, {
@@ -960,9 +957,12 @@ async function api<T>(path: string, init?: { method?: string; body?: unknown }):
 
 const roomLink = (code: string) => `https://khabardarjeeling.in/play/ashylum?room=${code}`;
 
-function FriendsRoom({ lang, initialCode, onLeave }: { lang: Lang; initialCode: string; onLeave: () => void }) {
+function FriendsRoom({
+  lang, game: initialGame, onGame, initialCode, onLeave,
+}: { lang: Lang; game: FriendsGame; onGame: (g: FriendsGame) => void; initialCode: string; onLeave: () => void }) {
+  const [game, setGame] = useState<FriendsGame>(initialGame);
   const [auth, setAuth] = useState<RoomAuth | null>(null);
-  const [view, setView] = useState<TableView | null>(null);
+  const [view, setView] = useState<RoomView | null>(null);
   const [name, setName] = useState('');
   const [code, setCode] = useState(initialCode);
   const [error, setError] = useState('');
@@ -975,11 +975,18 @@ function FriendsRoom({ lang, initialCode, onLeave }: { lang: Lang; initialCode: 
       try {
         const saved = JSON.parse(localStorage.getItem(ROOM_KEY) || 'null') as RoomAuth | null;
         if (saved && (!initialCode || saved.code === initialCode)) setAuth(saved);
-        setName(localStorage.getItem(ROOM_KEY + '-name') || '');
+        const savedName = localStorage.getItem(ROOM_KEY + '-name') || '';
+        setName((n) => n || savedName); // never overwrite what was already typed
       } catch { /* ignore */ }
     });
     return () => cancelAnimationFrame(id);
   }, [initialCode]);
+
+  // Keep the page title in step with the room's game (a joined link can be either).
+  const roomGame: FriendsGame | null = view ? (isAuctionView(view) ? 'auction' : 'traitor') : null;
+  useEffect(() => {
+    if (roomGame) onGame(roomGame);
+  }, [roomGame, onGame]);
 
   // Poll the room.
   useEffect(() => {
@@ -987,7 +994,7 @@ function FriendsRoom({ lang, initialCode, onLeave }: { lang: Lang; initialCode: 
     let stop = false;
     const tick = async () => {
       try {
-        const r = await api<{ seat: number | null; view: TableView }>(`/rooms/${auth.code}?token=${auth.token}`);
+        const r = await api<{ seat: number | null; view: RoomView }>(`/rooms/${auth.code}?token=${auth.token}`);
         if (!stop) setView(r.view);
       } catch (e) {
         if (!stop && (e as Error).message === 'Room not found') {
@@ -1007,7 +1014,7 @@ function FriendsRoom({ lang, initialCode, onLeave }: { lang: Lang; initialCode: 
     setError('');
     try {
       localStorage.setItem(ROOM_KEY + '-name', name);
-      const r = await api<RoomAuth & { view: TableView }>(path, { method: 'POST', body: { name } });
+      const r = await api<RoomAuth & { view: RoomView }>(path, { method: 'POST', body: { name, game } });
       const a = { code: r.code, token: r.token, seat: r.seat };
       localStorage.setItem(ROOM_KEY, JSON.stringify(a));
       window.history.replaceState(null, '', `?room=${r.code}`);
@@ -1025,7 +1032,7 @@ function FriendsRoom({ lang, initialCode, onLeave }: { lang: Lang; initialCode: 
     setBusy(true);
     setError('');
     try {
-      const r = await api<{ view: TableView }>(`/rooms/${auth.code}/${path}`, { method: 'POST', body: { token: auth.token, ...body } });
+      const r = await api<{ view: RoomView }>(`/rooms/${auth.code}/${path}`, { method: 'POST', body: { token: auth.token, ...body } });
       setView(r.view);
     } catch (e) {
       setError((e as Error).message);
@@ -1042,7 +1049,9 @@ function FriendsRoom({ lang, initialCode, onLeave }: { lang: Lang; initialCode: 
 
   const invite = async () => {
     if (!auth) return;
-    const text = `Join my Ashylum table — Traitor's Table. Trust me… or don't. Room ${auth.code}`;
+    const text = view && isAuctionView(view)
+      ? `Join my Ashylum Blood Auction. 100 chips each — try to outbid me. Room ${auth.code}`
+      : `Join my Ashylum table — Traitor's Table. Trust me… or don't. Room ${auth.code}`;
     if (navigator.share) {
       try { await navigator.share({ title: 'Ashylum', text, url: roomLink(auth.code) }); return; } catch { /* cancelled */ }
     }
@@ -1060,8 +1069,21 @@ function FriendsRoom({ lang, initialCode, onLeave }: { lang: Lang; initialCode: 
     return (
       <div className={styles.game}>
         <h3 className={styles.ledgerTitle}>{L(lang, 'Play with friends', 'दोस्तों के साथ खेलें')}</h3>
+        {!initialCode && (
+          <div className={styles.keyRow} style={{ gridTemplateColumns: '1fr 1fr' }} role="radiogroup" aria-label="Game">
+            {(['auction', 'traitor'] as FriendsGame[]).map((g) => (
+              <button key={g} role="radio" aria-checked={game === g} className={`${styles.btnGhost} ${game === g ? styles.modeOn : ''}`} onClick={() => { setGame(g); onGame(g); }}>
+                {g === 'auction' ? '🩸 Blood Auction' : "🗡️ Traitor's Table"}
+              </button>
+            ))}
+          </div>
+        )}
         <p className={styles.note}>
-          {L(lang, 'Up to 7 friends at one table, each on their own phone. Empty seats are filled by bots. No login.', '7 दोस्त तक, हर कोई अपने फ़ोन पर। खाली सीटों पर बॉट। कोई लॉगिन नहीं।')}
+          {initialCode
+            ? L(lang, 'Your friend invited you. Pick a nickname — no login.', 'आपके दोस्त ने बुलाया है। उपनाम चुनें — कोई लॉगिन नहीं।')
+            : game === 'auction'
+              ? L(lang, 'Up to 5 players, each on their own phone. Empty seats are filled by bots. No login.', '5 खिलाड़ी तक, हर कोई अपने फ़ोन पर। खाली सीटों पर बॉट। कोई लॉगिन नहीं।')
+              : L(lang, 'Up to 7 players, each on their own phone. Empty seats are filled by bots. No login.', '7 खिलाड़ी तक, हर कोई अपने फ़ोन पर। खाली सीटों पर बॉट। कोई लॉगिन नहीं।')}
         </p>
         <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={16} placeholder={L(lang, 'Your nickname', 'आपका उपनाम')} aria-label="Your nickname" />
         {initialCode ? (
@@ -1091,16 +1113,19 @@ function FriendsRoom({ lang, initialCode, onLeave }: { lang: Lang; initialCode: 
   // Lobby.
   if (view.phase === 'lobby') {
     const host = auth.seat === 0;
+    const seats = isAuctionView(view) ? AUCTION_SEATS : 7;
     return (
       <div className={styles.game}>
-        <p className={styles.lotLabel} style={{ textAlign: 'center' }}>{L(lang, 'Room code', 'कमरा कोड')}</p>
+        <p className={styles.lotLabel} style={{ textAlign: 'center' }}>
+          {isAuctionView(view) ? '🩸 Blood Auction' : "🗡️ Traitor's Table"} · {L(lang, 'Room code', 'कमरा कोड')}
+        </p>
         <div className={styles.roomCode}>{auth.code}</div>
         <div className={styles.keyRow} style={{ gridTemplateColumns: '1fr 1fr' }}>
           <button className={styles.btnGold} onClick={invite}>📲 {L(lang, 'Invite friends', 'दोस्तों को बुलाएँ')}</button>
           <button className={styles.btnGhost} onClick={copy}>{copied ? '✓' : '🔗'} {L(lang, 'Copy link', 'लिंक कॉपी')}</button>
         </div>
         <ol className={styles.ledger}>
-          {Array.from({ length: 7 }, (_, i) => view.seats[i]).map((p, i) => (
+          {Array.from({ length: seats }, (_, i) => view.seats[i]).map((p, i) => (
             <li key={i} className={i === auth.seat ? styles.me : ''}>
               <span className={styles.lRank}>{i + 1}</span>
               <span className={styles.lName}>{p ? `${p.emoji} ${p.name}` : L(lang, '— open seat —', '— खाली सीट —')}</span>
@@ -1111,7 +1136,7 @@ function FriendsRoom({ lang, initialCode, onLeave }: { lang: Lang; initialCode: 
         </ol>
         {host ? (
           <button className={styles.btnRed} disabled={busy || view.seats.length < 2} onClick={() => post('start', {})}>
-            {view.seats.length < 2 ? L(lang, 'Waiting for a friend to join…', 'किसी दोस्त के जुड़ने का इंतज़ार…') : L(lang, `Start with ${view.seats.length} players + ${7 - view.seats.length} bots`, `${view.seats.length} खिलाड़ी + ${7 - view.seats.length} बॉट के साथ शुरू`)}
+            {view.seats.length < 2 ? L(lang, 'Waiting for a friend to join…', 'किसी दोस्त के जुड़ने का इंतज़ार…') : L(lang, `Start with ${view.seats.length} players + ${seats - view.seats.length} bots`, `${view.seats.length} खिलाड़ी + ${seats - view.seats.length} बॉट के साथ शुरू`)}
           </button>
         ) : (
           <p className={styles.note}>{L(lang, 'Waiting for the host to start…', 'होस्ट के शुरू करने का इंतज़ार…')}</p>
@@ -1125,7 +1150,11 @@ function FriendsRoom({ lang, initialCode, onLeave }: { lang: Lang; initialCode: 
   return (
     <>
       <p className={styles.note} style={{ marginBottom: 10 }}>{L(lang, 'Room', 'कमरा')} <b>{auth.code}</b></p>
-      <TableBoard view={view} me={auth.seat} lang={lang} busy={busy} onMove={(m) => m && post('move', { move: m, round: view.round })} />
+      {isAuctionView(view) ? (
+        <AuctionBoard view={view} me={auth.seat} lang={lang} busy={busy} onBid={(n) => post('move', { bid: n, round: view.index })} />
+      ) : (
+        <TableBoard view={view} me={auth.seat} lang={lang} busy={busy} onMove={(m) => m && post('move', { move: m, round: view.round })} />
+      )}
       {err}
       {view.phase === 'done' && (
         <div className={styles.resultActions}>
