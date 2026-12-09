@@ -29,6 +29,8 @@ import BhasaDiwasWidget from '@/components/BhasaDiwasWidget';
 import LatestSection from '@/components/LatestSection';
 import GorkhaTVSection, { type BulletinVideo } from '@/components/GorkhaTVSection';
 import HomeAppeals, { type HomeAppeal } from '@/components/HomeAppeals';
+import TrackerHome from '@/components/TrackerHome';
+import type { Tracker } from '@/lib/trackers';
 import HillsInFrameWidget from '@/components/HillsInFrameWidget';
 import SidebarTabs from '@/components/SidebarTabs';
 import side from '@/components/LineSidebar.module.css';
@@ -575,7 +577,7 @@ function NavDropdownItem({ href, onClick, isDarkMode, danger, children }: { href
   return <div onClick={onClick} style={itemStyle}>{children}</div>;
 }
 
-export default function HomeClient({ initialArticles = [], initialIsMobile = false, bulletinVideos = [], stationData = {}, appeals = [] }: { initialArticles?: any[]; initialIsMobile?: boolean; bulletinVideos?: BulletinVideo[]; stationData?: StationData; appeals?: HomeAppeal[] }) {
+export default function HomeClient({ initialArticles = [], initialIsMobile = false, bulletinVideos = [], stationData = {}, appeals = [], trackers = [] }: { initialArticles?: any[]; initialIsMobile?: boolean; bulletinVideos?: BulletinVideo[]; stationData?: StationData; appeals?: HomeAppeal[]; trackers?: Tracker[] }) {
   const { initAuth, user, logOut } = useAuthStore();
   const [articles, setArticles] = useState<any[]>(initialArticles);
   const [totalSiteArticles, setTotalSiteArticles] = useState(0);
@@ -923,6 +925,7 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
 
       {isMobile ? (
         <div style={{ padding: '4px 16px 16px' }}>
+            {!searchQuery && selectedCategory === 'All' && <TrackerHome trackers={trackers} />}
             {!searchQuery && selectedCategory === 'All' && <DepartureBoard articles={arrivals} />}
             {!searchQuery && selectedCategory === 'All' && <HomeAppeals appeals={appeals} />}
             {!searchQuery && selectedCategory === 'All' && <WeatherAirWidget isDarkMode={isDarkMode} />}
@@ -956,6 +959,7 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
       ) : (
         <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 16px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: '0', minWidth: 0 }}>
           <main style={{ minWidth: 0, paddingRight: '28px' }}>
+            {!searchQuery && selectedCategory === 'All' && <TrackerHome trackers={trackers} />}
             {!searchQuery && selectedCategory === 'All' && <DepartureBoard articles={arrivals} />}
             {!searchQuery && selectedCategory === 'All' && <HomeAppeals appeals={appeals} />}
             {!searchQuery && selectedCategory === 'All' && <WeatherAirWidget isDarkMode={isDarkMode} />}

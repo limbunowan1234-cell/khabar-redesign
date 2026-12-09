@@ -53,7 +53,9 @@ binding = "AI"
 #                   app/api/revalidate-sitemaps -- neither of which could
 #                   keep writing to Appwrite once articles froze there
 #                   in Week 34.
-#   "0 */3 * * *"  -- every 3 hours: [weather-alerts feature] pushes a
+#   "0 */3 * * *"  -- every 3 hours: [news trackers] auto-update (see
+#                   runTrackerAutoUpdate in src/routes/trackers.ts), and
+#                   [weather-alerts feature] pushes a
 #                   notification to users in a hill town whose forecast
 #                   just crossed into RED/ORANGE alert territory. Same
 #                   "no Vercel cron slot" reasoning as the other two --

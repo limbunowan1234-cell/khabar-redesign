@@ -31,10 +31,11 @@ import { deviceTokens } from './routes/deviceTokens';
 import { roads } from './routes/roads';
 import { reports } from './routes/reports';
 import { reunion } from './routes/reunion';
+import { trackers, runTrackerAutoUpdate } from './routes/trackers';
 import { partnerNews } from './routes/partnerNews';
 import { ghumti, runGhumtiBulletins } from './routes/ghumti';
 
-type Bindings = { DB: D1Database; IMAGES: R2Bucket; REUNION_PRIVATE: R2Bucket; AUTH_JWT_SECRET: string; AI: Ai; TURNSTILE_SECRET?: string; GHUMTI_AI_MOCK?: string };
+type Bindings = { DB: D1Database; IMAGES: R2Bucket; REUNION_PRIVATE: R2Bucket; AUTH_JWT_SECRET: string; AI: Ai; TURNSTILE_SECRET?: string; GHUMTI_AI_MOCK?: string; TRACKER_AI_MOCK?: string };
 
 // Mirrors components/WeatherWidget.tsx's CITIES and components/
 // WeatherWarning.tsx's getSeverity() in the Next.js app -- duplicated
@@ -105,6 +106,7 @@ app.route('/device-tokens', deviceTokens);
 app.route('/roads', roads);
 app.route('/reports', reports);
 app.route('/reunion', reunion);
+app.route('/trackers', trackers);
 app.route('/partner-news', partnerNews);
 app.route('/ghumti', ghumti);
 
@@ -117,6 +119,9 @@ export default {
   // Appwrite-era approach both replaced.
   async scheduled(event: ScheduledEvent, env: Bindings, ctx: ExecutionContext) {
     if (event.cron === '0 */3 * * *') {
+      // [news trackers] link new articles and AI-picked outside headlines
+      // to each live tracker (runTrackerAutoUpdate in src/routes/trackers.ts).
+      ctx.waitUntil(runTrackerAutoUpdate(env).catch((err) => console.error('tracker cron failed', err)));
       // [weather-alerts feature]: every 3 hours, check today's forecast
       // for each hill town. A RED/ORANGE alert that hasn't already been
       // pushed today (weather_alert_log's UNIQUE constraint makes that

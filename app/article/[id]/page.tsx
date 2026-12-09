@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import ArticleClient from './ArticleClient';
+import { fetchTracker } from '@/lib/trackers';
 import { stripMarkdown } from '@/lib/textPreview';
 
 const SITE = 'https://khabardarjeeling.in';
@@ -118,7 +119,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const decodedId = decodeURIComponent(id);
   const a = await fetchArticle(decodedId);
-  const related = a ? await fetchRelated(a) : [];
+  const [related, trackerData] = a ? await Promise.all([fetchRelated(a), fetchTracker('/for-article/' + encodeURIComponent(a.$id), 300)]) : [[], null];
 
   const jsonLd = a ? {
     '@context': 'https://schema.org',
@@ -162,7 +163,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       {breadcrumbLd && (
         <script type='application/ld+json' dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
       )}
-      <ArticleClient initialArticle={a} initialRelated={related} />
+      <ArticleClient initialArticle={a} initialRelated={related} trackers={trackerData?.trackers || []} />
     </>
   );
 }

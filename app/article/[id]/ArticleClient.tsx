@@ -9,6 +9,8 @@ import Link from 'next/link';
 import SiteFooter from '@/components/SiteFooter';
 import { stationFor, regionPath } from '@/lib/stations';
 import st from './Article.module.css';
+import tk from '@/components/Tracker.module.css';
+import { dayText, fmtDay, trackerPath, ORIGIN_LABEL, type Tracker } from '@/lib/trackers';
 import { getArticleLikes, toggleArticleLike, getUserBookmarks, toggleBookmark, getCommentLikes, toggleCommentLike, getWorkerAuthToken } from '@/lib/appwrite';
 import { useAuthStore } from '@/lib/authStore';
 import { trackPageView } from '@/lib/analyticsTracker';
@@ -313,7 +315,7 @@ async function notifyUser(targetUserId: string, fromUserId: string, type: string
 
 const NO_RELATED: any[] = [];
 
-export default function ArticleClient({ initialArticle, initialRelated = NO_RELATED }: { initialArticle?: any; initialRelated?: any[] }) {
+export default function ArticleClient({ initialArticle, initialRelated = NO_RELATED, trackers = NO_RELATED as Tracker[] }: { initialArticle?: any; initialRelated?: any[]; trackers?: Tracker[] }) {
   const params = useParams();
   const id = decodeURIComponent((params?.id as string) || '');
   const { user } = useAuthStore();
@@ -713,6 +715,13 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
               <button type="button" className={st.chip} onClick={handleShare}>🔗 {shareMsg || 'Share'}</button>
               <a href="#comments" className={st.chip}>💬 {comments.length > 0 ? comments.length : ''} Comments</a>
             </div>
+            {trackers.map((t) => (
+              <Link key={t.id} href={trackerPath(t.slug)} className={tk.banner}>
+                <span className={t.status === 'live' ? tk.live : tk.ended}>{t.status === 'live' ? 'Live' : 'Ended'}</span>
+                <span className={tk.bannerText}><b>{t.title}</b><span>{[dayText(t), t.dayAsOf ? 'latest ' + fmtDay(t.dayAsOf) : null].filter(Boolean).join(' · ') || 'Part of a Khabar Darjeeling tracker'}</span></span>
+                <span className={tk.bannerGo}>Full timeline →</span>
+              </Link>
+            ))}
           </div>
         </div>
 
@@ -841,6 +850,25 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
               {tags.map((tag, i) => <span key={i}>{tag}</span>)}
             </div>
           )}
+          {trackers.filter((t) => t.recent && t.recent.length).map((t) => (
+            <section key={t.id} className={tk.panel} aria-label={'Tracker: ' + t.title}>
+              <div className={tk.panelHead}>
+                <h2>{t.status === 'live' ? 'Following: ' : ''}{t.title}</h2>
+                <Link href={trackerPath(t.slug)}>Full timeline →</Link>
+              </div>
+              <ol className={tk.timeline}>
+                {t.recent!.map((u) => (
+                  <li key={u.id}>
+                    <div className={tk.when}><time dateTime={u.happenedOn}>{fmtDay(u.happenedOn, true)}</time>{u.day ? <b>Day {u.day}</b> : null}</div>
+                    <p className={tk.entryHead}>{u.articleSlug && u.articleSlug !== article.slug ? <Link href={'/article/' + u.articleSlug}>{u.headline}</Link> : u.headline}</p>
+                    {u.origin === 'auto_news' && u.sourceUrl ? (
+                      <p className={tk.src}>Reported by <a href={u.sourceUrl} target="_blank" rel="noopener noreferrer">{u.sources || 'news report'}</a> <span className={tk.tag}>{ORIGIN_LABEL.auto_news}</span></p>
+                    ) : u.sources ? <p className={tk.src}>Source: {u.sources}</p> : null}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
         </div>
       </article>
 

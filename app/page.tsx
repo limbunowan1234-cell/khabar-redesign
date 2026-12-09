@@ -5,6 +5,7 @@ import { truncateChars } from '@/lib/textPreview';
 import type { BulletinVideo } from '@/components/GorkhaTVSection';
 import { STATIONS, toStationStory, type StationData } from '@/lib/stations';
 import type { HomeAppeal } from '@/components/HomeAppeals';
+import { fetchTracker, type Tracker } from '@/lib/trackers';
 
 const SITE = 'https://khabardarjeeling.in';
 // Week 6 of the Cloudflare migration (see cloudflare/README.md).
@@ -98,8 +99,14 @@ async function fetchAppeals(): Promise<HomeAppeal[]> {
   }
 }
 
+// Live news trackers (only ones an editor has switched on for the home page).
+async function fetchTrackers(): Promise<Tracker[]> {
+  const data = await fetchTracker('/home');
+  return data?.trackers || [];
+}
+
 export default async function Page() {
-  const [articles, bulletinVideos, stationData, appeals] = await Promise.all([fetchLatestArticles(), fetchBulletinVideos(), fetchStationData(), fetchAppeals()]);
+  const [articles, bulletinVideos, stationData, appeals, trackers] = await Promise.all([fetchLatestArticles(), fetchBulletinVideos(), fetchStationData(), fetchAppeals(), fetchTrackers()]);
 
   const itemListJsonLd = articles.length > 0 ? {
     '@context': 'https://schema.org',
@@ -137,7 +144,7 @@ export default async function Page() {
         </ul>
       </div>
 
-      <HomeClient initialArticles={articles} initialIsMobile={true} bulletinVideos={bulletinVideos} stationData={stationData} appeals={appeals} />
+      <HomeClient initialArticles={articles} initialIsMobile={true} bulletinVideos={bulletinVideos} stationData={stationData} appeals={appeals} trackers={trackers} />
     </>
   );
 }

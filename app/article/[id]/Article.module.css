@@ -45,7 +45,7 @@
 .deck { margin: 14px 0 0; font-size: clamp(17px, 2vw, 20px); line-height: 1.5; color: var(--color-text-muted); }
 
 /* ---- ticket byline ------------------------------------------------------- */
-.ticket { position: relative; margin-top: 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; border: 2px solid var(--ink); border-radius: 8px; background: var(--color-bg); }
+.ticket { position: relative; margin-top: 24px; display: grid; grid-template-columns: minmax(200px, 1fr) auto; border: 2px solid var(--ink); border-radius: 8px; background: var(--color-bg); }
 .ticket::before, .ticket::after { content: ''; position: absolute; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: var(--color-bg); border: 2px solid var(--ink); }
 .ticket::before { left: -10px; clip-path: inset(0 0 0 50%); }
 .ticket::after { right: -10px; clip-path: inset(0 50% 0 0); }
@@ -63,6 +63,10 @@ a.authorName:hover { text-decoration: underline; }
 .ticketStubs div + div { border-left: 1px solid var(--rule); }
 .ticketStubs dt { font-family: var(--font-mono), monospace; font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-muted); }
 .ticketStubs dd { margin: 0; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+/* A long place name wraps instead of pushing the stubs over the author. */
+.ticketStubs div { max-width: 230px; }
+.ticketStubs dd { overflow-wrap: anywhere; }
+.ticketStubs div:nth-child(2) dd { white-space: normal; }
 
 .quickActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--panel-bg); color: var(--ink); font: 700 13px var(--font-sans); cursor: pointer; text-decoration: none; }
@@ -159,6 +163,7 @@ a.authorName:hover { text-decoration: underline; }
   .ticketStubs div + div { border-left: 0; }
   .ticketStubs div:nth-child(even) { border-left: 1px solid var(--rule); }
   .ticketStubs dd { white-space: normal; }
+  .ticketStubs div { max-width: none; }
   .brand span { font-size: 18px; }
   .departures { border-radius: 0; margin: 0 -16px; padding: 18px 16px; }
   .departList { grid-template-columns: minmax(0, 1fr); }
