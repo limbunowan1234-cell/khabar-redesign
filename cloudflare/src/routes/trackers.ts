@@ -291,8 +291,15 @@ async function pickRelevant(env: Bindings, t: Row, items: NewsItem[]): Promise<n
     ],
     temperature: 0,
     max_tokens: 200,
-  })) as { response?: string };
-  const m = String(result?.response || '').match(/\{[\s\S]*\}/);
+  })) as any;
+  // Workers AI may answer as { response: string | object } or in the
+  // chat-completion shape { choices: [{ message: { content } }] }.
+  const raw = typeof result?.response === 'string' ? result.response
+    : result?.response && typeof result.response === 'object' ? JSON.stringify(result.response)
+    : typeof result?.choices?.[0]?.message?.content === 'string' ? result.choices[0].message.content
+    : typeof result === 'string' ? result : '';
+  if (!raw) console.error('tracker AI: no text in reply', JSON.stringify(result).slice(0, 300));
+  const m = raw.match(/\{[\s\S]*\}/);
   if (!m) return [];
   try {
     const nums = (JSON.parse(m[0]).relevant || []) as unknown[];
@@ -300,10 +307,10 @@ async function pickRelevant(env: Bindings, t: Row, items: NewsItem[]): Promise<n
   } catch { return []; }
 }
 
-async function autoUpdateOne(env: Bindings, t: Row): Promise<{ articles: number; news: number; error?: string }> {
+async function autoUpdateOne(env: Bindings, t: Row): Promise<{ articles: number; news: number; checked?: number; error?: string }> {
   const db = env.DB;
   const since = t.started_on && DATE.test(t.started_on) ? new Date(Date.parse(t.started_on) - 2 * 86400_000).toISOString().slice(0, 10) : '0000-00-00';
-  let articles = 0, news = 0, error: string | undefined;
+  let articles = 0, news = 0, checked = 0, error: string | undefined;
 
   // 1. Our own articles.
   const own = (await linkedArticles(db, t, 20)).filter((a) => a.published_at && istDate(a.published_at) >= since);
@@ -323,6 +330,7 @@ async function autoUpdateOne(env: Bindings, t: Row): Promise<{ articles: number;
       const fresh = (await fetchNews(t.news_query))
         .filter((it) => it.on >= since && !known.has(it.url) && !/khabar\s*darjeeling/i.test(it.source))
         .slice(0, 20);
+      checked = fresh.length;
       if (fresh.length) {
         for (const i of await pickRelevant(env, t, fresh)) {
           const it = fresh[i];
@@ -339,7 +347,7 @@ async function autoUpdateOne(env: Bindings, t: Row): Promise<{ articles: number;
     }
   }
   await db.prepare(`UPDATE news_trackers SET last_auto_run = datetime('now')${articles + news ? ", updated_at = datetime('now')" : ''} WHERE id = ?`).bind(t.id).run();
-  return { articles, news, ...(error ? { error } : {}) };
+  return { articles, news, checked, ...(error ? { error } : {}) };
 }
 
 export async function runTrackerAutoUpdate(env: Bindings): Promise<void> {
