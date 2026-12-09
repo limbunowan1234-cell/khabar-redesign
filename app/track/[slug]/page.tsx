@@ -80,7 +80,7 @@ export default async function TrackerPage({ params }: PageProps<'/track/[slug]'>
                     {u.body && <p className={tk.entryBody}>{u.body}</p>}
                     {u.origin === 'auto_news' && u.sourceUrl ? (
                       <p className={tk.src}>Reported by <a href={u.sourceUrl} target="_blank" rel="noopener noreferrer">{u.sources || 'news report'}</a> <span className={tk.tag}>{ORIGIN_LABEL.auto_news}</span></p>
-                    ) : u.sources ? <p className={tk.src}>Source: {u.sources}</p> : null}
+                    ) : u.sources ? <p className={tk.src}>Source: {u.sourceUrl ? <a href={u.sourceUrl} target="_blank" rel="noopener noreferrer">{u.sources}</a> : u.sources}</p> : null}
                   </li>
                 ))}
               </ol>
