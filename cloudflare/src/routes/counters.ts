@@ -10,6 +10,13 @@ import { Hono } from 'hono';
 type Bindings = { DB: D1Database };
 export const counters = new Hono<{ Bindings: Bindings }>();
 
+// GET /counters/:key -- current value, 0 if the key has never been incremented.
+counters.get('/:key', async (c) => {
+  const key = c.req.param('key');
+  const row = await c.env.DB.prepare('SELECT value FROM app_counters WHERE key = ?').bind(key).first() as any;
+  return c.json({ key, value: row?.value ?? 0 });
+});
+
 // POST /counters/:key/increment
 counters.post('/:key/increment', async (c) => {
   const key = c.req.param('key');
