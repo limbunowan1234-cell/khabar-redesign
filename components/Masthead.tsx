@@ -65,11 +65,16 @@ export default function Masthead({ isMobile, isDarkMode, onToggleDark, searchQue
             <Link href="/ghumti/report" className={`${styles.utilityLink} ${styles.reportRoad}`}>🚧 Report road</Link>
             <Link href="/calendar" className={styles.utilityLink}>Calendar</Link>
             <Link href="/markets" className={styles.utilityLink}>Markets</Link>
-            <Link href="/stays" className={styles.utilityLink}>Stays</Link>
-            <Link href="/hills-in-frame" className={styles.utilityLink}>Photos</Link>
-            <Link href="/nepali-bhasa-diwas" className={`${styles.utilityLink} ${styles.hideMd}`}>Bhasa Diwas</Link>
-            <Link href="/apps" className={styles.utilityLink}>Apps &amp; Games</Link>
           </nav>
+          <details className={styles.moreMenu}>
+            <summary className={`${styles.utilityLink} ${styles.moreSummary}`}>More ▾</summary>
+            <div className={styles.moreList}>
+              <Link href="/stays" className={styles.moreItem}>Stays</Link>
+              <Link href="/hills-in-frame" className={styles.moreItem}>Photos</Link>
+              <Link href="/nepali-bhasa-diwas" className={styles.moreItem}>Bhasa Diwas</Link>
+              <Link href="/apps" className={styles.moreItem}>Apps &amp; Games</Link>
+            </div>
+          </details>
           <div className={styles.utilityRight}>
             {loggedIn ? (
               <>
