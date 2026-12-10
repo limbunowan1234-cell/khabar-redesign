@@ -73,15 +73,21 @@ function extractTags(title: string, category: string, location: string): string[
   return deduped.slice(0, 3);
 }
 
-// Inline **bold** and link support, used inside paragraphs, headings,
-// quotes, and table cells. Links can be written either as markdown
-// [text](url) or as a bare https://... URL -- both get made clickable.
-// Anything else in article content is still plain text -- no italics/etc,
-// matching the plain-textarea input this comes from.
+// Inline **bold**, *italic* and link support, used inside paragraphs,
+// headings, quotes, and table cells. Links can be written either as
+// markdown [text](url) or as a bare https://... URL -- both get made
+// clickable. An italic run must hug its text (no space just inside either
+// asterisk) and sit outside a word, so "5 * 3 * 2" or "a*b*c" stay plain.
+// Anything else in article content is still plain text.
+const ITALIC_RE = /^(?<![\w*])\*(?![\s*])[^*\n]+?(?<![\s*])\*(?![\w*])$/;
+
 function renderInline(text: string): any[] {
-  return text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\)|https?:\/\/[^\s]+)/g).map((part, i) => {
+  return text.split(/(\*\*[^*]+\*\*|(?<![\w*])\*(?![\s*])[^*\n]+?(?<![\s*])\*(?![\w*])|\[[^\]]+\]\([^)]+\)|https?:\/\/[^\s]+)/g).map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    if (ITALIC_RE.test(part)) {
+      return <em key={i}>{renderInline(part.slice(1, -1))}</em>;
     }
     const mdLink = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (mdLink) {
