@@ -94,7 +94,7 @@ function selectHeroAndPinned(articles: any[]) {
 export async function generateMetadata({ params }: { params: Promise<{ name: string }> }): Promise<Metadata> {
   const { name } = await params;
   const region = unslugify(name);
-  if (!region) return { title: 'Not Found | Khabar Darjeeling' };
+  if (!region) return { title: 'Not Found' };
   const description = REGION_DESCRIPTIONS[region] || ('Latest news from ' + region + '.');
   return {
     title: region + ' News',

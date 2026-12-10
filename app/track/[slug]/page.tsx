@@ -18,11 +18,11 @@ const img = (id: string | null) => (id ? (id.startsWith('http') ? id : TRACKER_A
 export async function generateMetadata({ params }: PageProps<'/track/[slug]'>): Promise<Metadata> {
   const { slug } = await params;
   const t = await load(slug);
-  if (!t) return { title: 'Tracker | Khabar Darjeeling', robots: 'noindex' };
+  if (!t) return { title: 'Tracker', robots: 'noindex' };
   const description = (t.summary || `Every update on ${t.title}, in one timeline.`).slice(0, 155);
   const url = `${SITE}/track/${t.slug}`;
   return {
-    title: `${t.status === 'live' ? 'Live: ' : ''}${t.title} | Khabar Darjeeling`,
+    title: `${t.status === 'live' ? 'Live: ' : ''}${t.title}`,
     description,
     alternates: { canonical: url },
     openGraph: { title: t.title, description, url, siteName: 'Khabar Darjeeling', type: 'website' },

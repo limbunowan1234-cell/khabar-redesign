@@ -4,7 +4,7 @@ import BhasaDivasHub from '@/components/bhasa-diwas/BhasaDivasHub';
 const SITE = 'https://khabardarjeeling.in';
 
 export const metadata: Metadata = {
-  title: 'Nepali Bhasa Diwas 2026 - Poetry, Essay & Photo Contest | Khabar Darjeeling',
+  title: 'Nepali Bhasa Diwas 2026 - Poetry, Essay & Photo Contest',
   description: 'Celebrate Nepali Language Day. Submit your poetry, essays, and photography for the Nepali Bhasa Diwas contest on Khabar Darjeeling.',
   alternates: { canonical: SITE + '/nepali-bhasa-diwas' },
   openGraph: {

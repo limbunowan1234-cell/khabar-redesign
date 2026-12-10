@@ -80,7 +80,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const decodedId = decodeURIComponent(id);
   const a = await fetchArticle(decodedId);
-  if (!a) return { title: 'Article | Khabar Darjeeling' };
+  if (!a) return { title: 'Article' };
   // Optional SEO fields (set in the Family Reunion newsroom editor) win when
   // present; otherwise the headline and body are used as before.
   const title = a.seoTitle || a.title || 'Khabar Darjeeling';
