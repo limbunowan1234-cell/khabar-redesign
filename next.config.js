@@ -31,6 +31,15 @@ const nextConfig = {
       },
     ],
   },
+  // Browser calls to the Cloudflare Worker go through the site's own domain
+  // (see lib/sameOriginApi.ts): from Airtel, Cloudflare is reached via Paris
+  // and stalls, while Vercel -> Cloudflare is fast.
+  async rewrites() {
+    return [
+      { source: '/cf-auth/:path*', destination: 'https://api.khabardarjeeling.in/:path*' },
+      { source: '/cf-worker/:path*', destination: 'https://khabar-worker.limbunowan1234.workers.dev/:path*' },
+    ];
+  },
   // People type /app when looking for the app store at /apps; send them there
   // instead of a 404.
   async redirects() {

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import AuthProvider from '@/components/AuthProvider';
 import ThirdPartyScripts from '@/components/ThirdPartyScripts';
+import { sameOriginApiScript } from '@/lib/sameOriginApi';
 import './tokens.css';
 import { Noto_Serif, Noto_Serif_Devanagari, Inter, Noto_Sans_Devanagari, Zilla_Slab, IBM_Plex_Mono } from 'next/font/google';
 
@@ -49,6 +50,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={notoSerif.variable + " " + notoSerifDev.variable + " " + inter.variable + " " + notoSansDev.variable + " " + zillaSlab.variable + " " + plexMono.variable}>
 
       <head>
+        {/* Must run before any React code fetches -- see lib/sameOriginApi.ts */}
+        <script dangerouslySetInnerHTML={{ __html: sameOriginApiScript }} />
         <script
           dangerouslySetInnerHTML={{
             __html: `
