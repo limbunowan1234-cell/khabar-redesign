@@ -8,8 +8,9 @@
 :global([data-theme='dark']) .utility { background: #0a2147; }
 .utilityInner { max-width: 1280px; margin: 0 auto; padding: 0 16px; min-height: 36px; display: flex; align-items: center; gap: 22px; }
 .date { white-space: nowrap; color: #fff; font-weight: 600; letter-spacing: 0.02em; min-width: 11em; }
-.utilityLinks { display: flex; align-items: center; gap: 4px; flex: 1; overflow: hidden; }
-.utilityLink { color: #dbe6ff !important; text-decoration: none; padding: 9px 10px; font-weight: 600; white-space: nowrap; transition: color 0.15s; }
+.utilityLinks { display: flex; align-items: center; gap: 0; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.utilityLinks::-webkit-scrollbar { display: none; }
+.utilityLink { color: #dbe6ff !important; text-decoration: none; padding: 9px 8px; font-weight: 600; white-space: nowrap; transition: color 0.15s; }
 .utilityLink:hover { color: #fff !important; }
 .utilityRight { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .loginLink { color: #fff !important; text-decoration: none; font-weight: 700; padding: 4px 12px; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 2px; }
@@ -65,5 +66,11 @@
 }
 
 /* Ghumti: anyone can report a road problem from every page. */
+.moreMenu { position: relative; flex: none; z-index: 1000; }
+.moreSummary { cursor: pointer; list-style: none; }
+.moreSummary::-webkit-details-marker { display: none; }
+.moreList { position: absolute; top: 100%; right: 0; z-index: 50; min-width: 180px; margin-top: 4px; padding: 6px 0; background: #123a73; border-radius: 2px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; }
+.moreItem { color: #dbe6ff !important; text-decoration: none; padding: 9px 16px; font-weight: 600; white-space: nowrap; }
+.moreItem:hover { background: rgba(255, 255, 255, 0.1); color: #fff !important; }
 .reportRoad { background: #c41e3a; color: #fff !important; border-radius: 999px; padding: 5px 12px; margin: 0 4px; font-weight: 800; }
 .reportRoad:hover { background: #a3172f; }
