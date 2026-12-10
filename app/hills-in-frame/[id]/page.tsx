@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const photos = await fetchAllPhotos();
   const photo = photos.find((p: any) => p.$id === id);
-  if (!photo) return { title: 'Photo | Hills in Frame | Khabar Darjeeling' };
+  if (!photo) return { title: 'Photo | Hills in Frame' };
 
   const title = photo.title + ' | Hills in Frame';
   const description = photo.caption ? photo.caption.slice(0, 150) : 'Photography from Darjeeling and the Gorkha hills.';

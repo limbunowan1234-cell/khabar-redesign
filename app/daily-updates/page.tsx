@@ -21,7 +21,7 @@ async function fetchArticles(qs: string): Promise<any[]> {
 }
 
 export const metadata: Metadata = {
-  title: 'Daily Updates | Khabar Darjeeling',
+  title: 'Daily Updates',
   description: 'A shareable daily roundup of the top news from Darjeeling and the Gorkha hills — download as an image or PDF.',
   alternates: { canonical: SITE + '/daily-updates' },
 };

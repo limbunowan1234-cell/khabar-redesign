@@ -30,7 +30,7 @@ async function fetchSubmission(id: string): Promise<any> {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const sub = await fetchSubmission(id);
-  if (!sub) return { title: 'Submission | Nepali Bhasa Diwas | Khabar Darjeeling' };
+  if (!sub) return { title: 'Submission | Nepali Bhasa Diwas' };
 
   const categoryLabel = CATEGORY_LABELS[sub.category] || sub.category;
   const title = sub.title + ' - ' + categoryLabel + ' | Nepali Bhasa Diwas';

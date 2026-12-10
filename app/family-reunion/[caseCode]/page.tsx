@@ -37,11 +37,11 @@ const plain = (t: string | null, n: number) => (t || '').replace(/\s+/g, ' ').tr
 export async function generateMetadata({ params }: PageProps<'/family-reunion/[caseCode]'>): Promise<Metadata> {
   const { caseCode } = await params;
   const c = await load(caseCode);
-  if (!c) return { title: 'Family Reunion Appeal | Khabar Darjeeling', robots: 'noindex' };
+  if (!c) return { title: 'Family Reunion Appeal', robots: 'noindex' };
   const description = plain(c.story, 155) || 'A Khabar Darjeeling family reunion appeal. Can you help?';
   const url = `${SITE}/family-reunion/${c.caseCode.toLowerCase()}`;
   return {
-    title: `${c.headline} | Khabar Darjeeling`,
+    title: c.headline,
     description,
     alternates: { canonical: url },
     openGraph: { title: c.headline, description, url, siteName: 'Khabar Darjeeling', type: 'article', ...(c.photo ? { images: [{ url: photoUrl(c.photo.key), alt: c.photo.caption || c.headline }] } : {}) },

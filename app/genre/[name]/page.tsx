@@ -85,7 +85,7 @@ function selectHeroAndPinned(articles: any[]) {
 export async function generateMetadata({ params }: { params: Promise<{ name: string }> }): Promise<Metadata> {
   const { name } = await params;
   const genre = unslugify(name);
-  if (!genre) return { title: 'Not Found | Khabar Darjeeling' };
+  if (!genre) return { title: 'Not Found' };
   const description = GENRE_DESCRIPTIONS[genre] || ('Latest ' + genre + ' news from Khabar Darjeeling.');
   return {
     title: genre + ' News',

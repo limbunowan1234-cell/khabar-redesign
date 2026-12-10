@@ -22,7 +22,7 @@ async function fetchPhotos(): Promise<any[]> {
 }
 
 export const metadata: Metadata = {
-  title: 'Hills in Frame - Photography | Khabar Darjeeling',
+  title: 'Hills in Frame - Photography',
   description: 'Beautiful raw photography from Darjeeling and the Gorkha hills, curated by our photographers.',
   alternates: { canonical: SITE + '/hills-in-frame' },
   openGraph: {
