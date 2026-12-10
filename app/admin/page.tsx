@@ -176,11 +176,12 @@ export default function AdminPage() {
 
   async function loadApkDownloads() {
     try {
-      const res = await fetch(endpoint + '/databases/' + dbId + '/collections/analytics/documents', { headers: H, credentials: 'include' });
-      if (res.ok) { 
+      // The count lives in the Worker's app_counters table now (see
+      // cloudflare/src/routes/counters.ts), not on Appwrite.
+      const res = await fetch(WORKER_URL + '/counters/apk_downloads');
+      if (res.ok) {
         const data = await res.json();
-        const apkDoc = data.documents?.find((d: any) => d.$id === 'apk_downloads');
-        if (apkDoc) setApkDownloads(apkDoc.count || 0);
+        setApkDownloads(data.value || 0);
       }
     } catch {}
   }
