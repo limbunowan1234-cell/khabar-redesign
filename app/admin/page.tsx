@@ -151,8 +151,13 @@ export default function AdminPage() {
           }
           setIsAdminUser(userIsAdmin);
           setUser(data);
-          await loadArticles();
-          await loadApkDownloads();
+          // Show the page as soon as login is confirmed. The article and APK
+          // lists are slow to load, so they fill in afterwards instead of
+          // holding the whole page on "Loading...".
+          setLoading(false);
+          loadArticles();
+          loadApkDownloads();
+          return;
         }
       } catch {}
       setLoading(false);
