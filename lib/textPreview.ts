@@ -16,6 +16,7 @@ export function stripMarkdown(text: string): string {
     .map((line) => line.trim().replace(/^#{1,6}\s+/, '').replace(/^>+\s*/, ''))
     .join(' ')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/(?<![\w*])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![\w*])/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
