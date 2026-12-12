@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Script from 'next/script';
 
-// Ads (Infolinks, AdSense) and analytics (Google Analytics, Cloudflare Web
+// Ads (AdSense) and analytics (Google Analytics, Cloudflare Web
 // Analytics) for the website only. Skipped inside the Khabar Darjeeling
 // Android app's WebView (user agent contains "KhabarDarjeelingApp"):
 // the app is declared on Google Play as having no ads and no analytics,
@@ -28,8 +28,6 @@ export default function ThirdPartyScripts() {
     <>
       {ads && (
         <>
-      <Script id="infolinks-config" strategy="afterInteractive" dangerouslySetInnerHTML={{ __html: "var infolinks_pid = 3446930; var infolinks_wsid = 0;" }} />
-      <Script async src="//resources.infolinks.com/js/infolinks_main.js" strategy="afterInteractive" />
       <Script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5223539471824662" crossOrigin="anonymous" strategy="afterInteractive" />
         </>
       )}
