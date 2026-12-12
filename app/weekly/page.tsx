@@ -35,6 +35,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: SITE + '/weekly' },
+    // a re-packaging of stories that have their own pages; the reader is drawn in the browser
+    robots: { index: false, follow: true },
     openGraph: { title, description, url: SITE + '/weekly', siteName: 'Khabar Darjeeling' },
   };
 }

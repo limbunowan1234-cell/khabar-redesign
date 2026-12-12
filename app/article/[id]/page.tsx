@@ -1,3 +1,4 @@
+import { isThinArticle, NOINDEX } from '@/lib/indexing';
 import type { Metadata } from 'next';
 import ArticleClient from './ArticleClient';
 import { fetchTracker } from '@/lib/trackers';
@@ -105,7 +106,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       authors: [author],
       images: [{ url: image, width: 1200, height: 630, alt: title }],
     },
-    robots: 'index, follow',
+    robots: isThinArticle(a) ? NOINDEX : 'index, follow',
     twitter: {
       card: 'summary_large_image',
       title,

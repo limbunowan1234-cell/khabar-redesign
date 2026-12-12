@@ -1,3 +1,4 @@
+import { isThinArticle, isThinPhoto, MIN_SECTION_ARTICLES } from '@/lib/indexing';
 import type { MetadataRoute } from 'next';
 import { TOPICS } from '@/lib/topics';
 import { allMonths, ymSlug } from '@/lib/patro/data';
@@ -21,17 +22,6 @@ async function getArticles(): Promise<any[]> {
     return [];
   }
 }
-async function getBhasaDiwasSubmissions(): Promise<any[]> {
-  try {
-    const res = await fetch(WORKER_URL + '/bhasa-diwas/submissions?limit=200', { next: { revalidate: 3600 } });
-    if (!res.ok) { console.error('sitemap: bhasa-diwas fetch returned', res.status); return []; }
-    const data = await res.json();
-    return data.documents || [];
-  } catch (err) {
-    console.error('sitemap: bhasa-diwas fetch failed:', err);
-    return [];
-  }
-}
 async function getPhotos(): Promise<any[]> {
   try {
     const res = await fetch(WORKER_URL + '/photography?limit=200', { next: { revalidate: 3600 } });
@@ -44,20 +34,14 @@ async function getPhotos(): Promise<any[]> {
   }
 }
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [articles, submissions, photos] = await Promise.all([getArticles(), getBhasaDiwasSubmissions(), getPhotos()]);
-  const articleUrls: MetadataRoute.Sitemap = articles.map((a: any) => ({
+  const [articles, photos] = await Promise.all([getArticles(), getPhotos()]);
+  const articleUrls: MetadataRoute.Sitemap = articles.filter((a: any) => !isThinArticle(a)).map((a: any) => ({
     url: SITE + '/article/' + (a.slug || a.$id),
     lastModified: new Date(a.$updatedAt || a.publishedAt || a.$createdAt || Date.now()),
     changeFrequency: 'daily' as const,
     priority: 0.8,
   }));
-  const submissionUrls: MetadataRoute.Sitemap = submissions.map((s: any) => ({
-    url: SITE + '/nepali-bhasa-diwas/' + s.$id,
-    lastModified: new Date(s.$updatedAt || s.$createdAt || Date.now()),
-    changeFrequency: 'weekly' as const,
-    priority: 0.5,
-  }));
-  const photoUrls: MetadataRoute.Sitemap = photos.map((p: any) => ({
+  const photoUrls: MetadataRoute.Sitemap = photos.filter((p: any) => !isThinPhoto(p)).map((p: any) => ({
     url: SITE + '/hills-in-frame/' + p.$id,
     lastModified: new Date(p.$updatedAt || p.$createdAt || Date.now()),
     changeFrequency: 'weekly' as const,
@@ -68,7 +52,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: SITE + '/contest', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.6 },
     { url: SITE + '/nepali-bhasa-diwas', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.7 },
     { url: SITE + '/hills-in-frame', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.6 },
-    { url: SITE + '/weekly', lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.6 },
     { url: SITE + '/stays', lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.6 },
     ...STAY_REGIONS.map((r) => ({ url: SITE + '/stays/' + r.id, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.5 })),
     { url: SITE + '/markets', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.6 },
@@ -76,7 +59,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: SITE + '/calendar', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.6 },
     ...allMonths().map((m) => ({ url: SITE + '/calendar/' + ymSlug(m.year, m.month), lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.5 })),
     { url: SITE + '/ghumti', lastModified: new Date(), changeFrequency: 'hourly' as const, priority: 0.7 },
-    { url: SITE + '/ghumti/report', lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.4 },
     { url: SITE + '/ghumti/privacy', lastModified: new Date(), changeFrequency: 'yearly' as const, priority: 0.2 },
     { url: SITE + '/apps', lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.5 },
     { url: SITE + '/bring-anmol-home', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.7 },
@@ -86,9 +68,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: SITE + '/contact', lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.3 },
   ];
   const sectionUrls: MetadataRoute.Sitemap = [
-    ...REGIONS.map((r) => ({ url: SITE + '/region/' + slugify(r), lastModified: new Date(), changeFrequency: 'hourly' as const, priority: 0.8 })),
-    ...GENRES.map((g) => ({ url: SITE + '/genre/' + slugify(g), lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.7 })),
+    ...REGIONS.filter((r) => articles.filter((a: any) => a.locationDistrict === r).length >= MIN_SECTION_ARTICLES).map((r) => ({ url: SITE + '/region/' + slugify(r), lastModified: new Date(), changeFrequency: 'hourly' as const, priority: 0.8 })),
+    ...GENRES.filter((g) => articles.filter((a: any) => a.genre === g).length >= MIN_SECTION_ARTICLES).map((g) => ({ url: SITE + '/genre/' + slugify(g), lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.7 })),
     ...TOPICS.map((t) => ({ url: SITE + '/topic/' + t.slug, lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.7 })),
   ];
-  return [...staticUrls, ...sectionUrls, ...articleUrls, ...submissionUrls, ...photoUrls];
+  return [...staticUrls, ...sectionUrls, ...articleUrls, ...photoUrls];
 }

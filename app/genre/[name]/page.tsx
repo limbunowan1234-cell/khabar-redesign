@@ -1,3 +1,4 @@
+import { MIN_SECTION_ARTICLES, NOINDEX } from '@/lib/indexing';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Fragment } from 'react';
@@ -87,7 +88,9 @@ export async function generateMetadata({ params }: { params: Promise<{ name: str
   const genre = unslugify(name);
   if (!genre) return { title: 'Not Found' };
   const description = GENRE_DESCRIPTIONS[genre] || ('Latest ' + genre + ' news from Khabar Darjeeling.');
+  const thin = (await fetchGenreArticles(genre)).length < MIN_SECTION_ARTICLES;
   return {
+    ...(thin ? { robots: NOINDEX } : {}),
     title: genre + ' News',
     description,
     alternates: { canonical: SITE + '/genre/' + name },

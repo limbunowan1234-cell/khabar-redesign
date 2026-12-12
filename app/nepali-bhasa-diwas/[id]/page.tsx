@@ -39,12 +39,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const image = sub.imageFileId
     ? WORKER_URL + '/cdn/bhasa-diwas/' + sub.imageFileId
     : SITE + '/assets/bhasa-diwas-hero.png';
-  const looksLowQuality = (sub.title || '').trim().length < 5 || (sub.description || '').trim().length < 100;
 
 
   return {
     title,
-    robots: looksLowQuality ? { index: false, follow: true } : { index: true, follow: true },
+    // the entry text is drawn in the browser only, so there is nothing for a crawler to index
+    robots: { index: false, follow: true },
     description,
     alternates: { canonical: url },
     openGraph: {

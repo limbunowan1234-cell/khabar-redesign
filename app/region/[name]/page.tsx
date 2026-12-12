@@ -1,3 +1,4 @@
+import { MIN_SECTION_ARTICLES, NOINDEX } from '@/lib/indexing';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Fragment } from 'react';
@@ -96,7 +97,9 @@ export async function generateMetadata({ params }: { params: Promise<{ name: str
   const region = unslugify(name);
   if (!region) return { title: 'Not Found' };
   const description = REGION_DESCRIPTIONS[region] || ('Latest news from ' + region + '.');
+  const thin = (await fetchRegionArticles(region)).length < MIN_SECTION_ARTICLES;
   return {
+    ...(thin ? { robots: NOINDEX } : {}),
     title: region + ' News',
     description,
     alternates: { canonical: SITE + '/region/' + name },

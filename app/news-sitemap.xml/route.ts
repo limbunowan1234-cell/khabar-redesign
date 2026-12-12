@@ -1,3 +1,4 @@
+import { isThinArticle } from '@/lib/indexing';
 const SITE = 'https://khabardarjeeling.in';
 // Week 6 of the Cloudflare migration (see cloudflare/README.md).
 const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
@@ -55,7 +56,7 @@ export async function GET() {
   const { articles, ok } = await getArticles(100);
 
   const valid = articles
-    .filter((a: any) => a && a.title && !Number.isNaN(dateOf(a)))
+    .filter((a: any) => a && a.title && !Number.isNaN(dateOf(a)) && !isThinArticle(a))
     .sort((x: any, y: any) => dateOf(y) - dateOf(x));
 
   const cutoff = Date.now() - NEWS_WINDOW_MS;
