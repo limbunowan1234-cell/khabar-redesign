@@ -26,9 +26,11 @@ import { logModeration } from '../lib/moderation';
 //  Auto entries are marked as such on the site; an admin can remove any of
 //  them and the job will not add it again.
 //
-// The "Day N" counter runs only to the newest timeline entry, never to
-// today: the page must not claim a strike or closure is still going on when
-// nobody has reported on it since.
+// The "Day N" counter follows today's date (India time) while the tracker is
+// live and its newest entry is at most FRESH_DAYS old. If nobody has reported
+// on it for longer than that, the counter stops at the newest entry: the page
+// must not claim a strike or closure is still going on when nobody has
+// reported on it for days.
 
 export type TrackerBindings = {
   DB: D1Database; AUTH_JWT_SECRET: string; AI: Ai;
@@ -57,8 +59,20 @@ function updateOut(u: Row, t: Row) {
     origin: u.origin || 'staff', sourceUrl: u.source_url || null,
   };
 }
+const FRESH_DAYS = 3;
+function todayIST(): string {
+  return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+}
+function counterDate(t: Row, latest: Row | null): string | null {
+  if (t.status === 'ended') return t.ended_on || latest?.happened_on || null;
+  const last: string | null = latest?.happened_on || null;
+  if (!last || !DATE.test(last)) return last;
+  const today = todayIST();
+  const gap = (Date.parse(today + 'T00:00:00Z') - Date.parse(last + 'T00:00:00Z')) / 86400000;
+  return t.status === 'live' && gap >= 0 && gap <= FRESH_DAYS ? today : last;
+}
 function trackerOut(t: Row, latest: Row | null, articleCount?: number) {
-  const lastOn = t.status === 'ended' && t.ended_on ? t.ended_on : latest?.happened_on || null;
+  const lastOn = counterDate(t, latest);
   return {
     id: t.id, slug: t.slug, title: t.title, summary: t.summary, status: t.status,
     startedOn: t.started_on, endedOn: t.ended_on, counterLabel: t.counter_label,
