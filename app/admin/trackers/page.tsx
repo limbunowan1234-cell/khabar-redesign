@@ -11,7 +11,34 @@ import s from '../reunion/Reunion.module.css';
 // timeline entries. The Worker enforces the same rules.
 
 const ADMIN_EMAIL = 'nowanad@gmail.com';
-type Full = Tracker & { updates: (TrackerUpdate & { createdByName?: string | null })[] };
+type Views = { lifetime: number; today: number; daily: { day: string; views: number }[] };
+type Full = Tracker & { views?: Views | null; updates: (TrackerUpdate & { createdByName?: string | null })[] };
+
+// Reader views of /track/<slug>: lifetime, today, and the last 14 days.
+function ViewStats({ v }: { v: Views }) {
+  const max = Math.max(1, ...v.daily.map((d) => d.views));
+  const n = (x: number) => x.toLocaleString('en-IN');
+  const label = (day: string) => new Date(day + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-end', marginTop: 14, padding: '12px 14px', border: '1px solid rgba(127,127,127,.25)', borderRadius: 12 }}>
+      <div><div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1 }}>{n(v.lifetime)}</div><div className={s.small}>lifetime views</div></div>
+      <div><div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1 }}>{n(v.today)}</div><div className={s.small}>today</div></div>
+      <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+        <div role="img" aria-label={'Daily views, last 14 days: ' + v.daily.map((d) => `${label(d.day)} ${d.views}`).join(', ')}
+          style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 48 }}>
+          {v.daily.map((d, i) => (
+            <div key={d.day} title={`${label(d.day)}: ${n(d.views)} views`}
+              style={{ flex: 1, minWidth: 4, height: `${Math.max(d.views ? 8 : 3, (d.views / max) * 100)}%`, borderRadius: 3,
+                background: i === v.daily.length - 1 ? '#D62828' : d.views ? 'rgba(214,40,40,.45)' : 'rgba(127,127,127,.25)' }} />
+          ))}
+        </div>
+        <div className={s.small} style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
+          <span>{label(v.daily[0].day)}</span><span>daily views · last 14 days</span><span>today</span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 async function api<T = any>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const token = await getWorkerAuthToken();
@@ -129,6 +156,8 @@ function TrackerCard({ t, canEdit, reload, flash, fail }: { t: Full; canEdit: bo
             : <button type="button" className={s.btn} disabled={!!busy} onClick={() => setStatus('live')}>Reopen</button>)}
         </div>
       </div>
+
+      {t.views && <ViewStats v={t.views} />}
 
       {editing && canEdit && <TrackerForm t={t} onDone={async (m) => { setEditing(false); flash(m); await reload(); }} onError={fail} />}
       {adding && <EntryForm trackerId={t.id} onDone={async (m) => { setAdding(false); flash(m); await reload(); }} onError={fail} />}

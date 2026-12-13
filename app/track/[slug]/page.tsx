@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import SiteFooter from '@/components/SiteFooter';
+import TrackerViewBeacon from '@/components/TrackerViewBeacon';
 import tk from '@/components/Tracker.module.css';
 import { TRACKER_API, dayText, fetchTracker, fmtDay, ORIGIN_LABEL, type Tracker } from '@/lib/trackers';
 import s from './Track.module.css';
@@ -38,6 +39,7 @@ export default async function TrackerPage({ params }: PageProps<'/track/[slug]'>
 
   return (
     <div className={s.page}>
+      <TrackerViewBeacon slug={t.slug} />
       <header className={s.bar}>
         <div className={s.barIn}>
           <Link href="/" className={s.brand}><img src="/assets/logo.png" alt="" width={34} height={34} /><span><b>Khabar</b> <i>Darjeeling</i></span></Link>

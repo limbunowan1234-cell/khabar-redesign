@@ -126,13 +126,46 @@ trackers.get('/for-article/:id', async (c) => {
   return cache(c.json({ trackers: out }));
 });
 
+// POST /trackers/:slug/view -- one page view of /track/<slug>. Public and
+// anonymous, same trust model as PATCH /articles/:id/views; the site only
+// calls it through app/api/trackers/view (bot filter) after the reader has
+// had the page open for 3 s, once per browser per tracker per day.
+trackers.post('/:slug/view', async (c) => {
+  const slug = c.req.param('slug');
+  if (!SLUG.test(slug)) return c.json({ error: 'Bad slug' }, 400);
+  const t = await c.env.DB.prepare('SELECT id FROM news_trackers WHERE slug = ?').bind(slug).first<Row>();
+  if (!t) return c.json({ error: 'Not found' }, 404);
+  await c.env.DB.prepare('INSERT INTO news_tracker_views (tracker_id, day, views) VALUES (?, ?, 1) ON CONFLICT (tracker_id, day) DO UPDATE SET views = views + 1')
+    .bind(t.id, todayIST()).run();
+  return c.json({ ok: true });
+});
+
+const VIEW_DAYS = 14;
+async function viewStats(db: D1Database, trackerId: string) {
+  const today = todayIST();
+  const from = new Date(Date.parse(today + 'T00:00:00Z') - (VIEW_DAYS - 1) * 86400000).toISOString().slice(0, 10);
+  const [tot, rows] = await Promise.all([
+    db.prepare('SELECT COALESCE(SUM(views), 0) AS n FROM news_tracker_views WHERE tracker_id = ?').bind(trackerId).first<Row>(),
+    db.prepare('SELECT day, views FROM news_tracker_views WHERE tracker_id = ? AND day >= ? ORDER BY day').bind(trackerId, from).all<Row>(),
+  ]);
+  const byDay = new Map((rows.results || []).map((r) => [r.day as string, Number(r.views) || 0]));
+  const daily = Array.from({ length: VIEW_DAYS }, (_, i) => {
+    const day = new Date(Date.parse(from + 'T00:00:00Z') + i * 86400000).toISOString().slice(0, 10);
+    return { day, views: byDay.get(day) || 0 };
+  });
+  return { lifetime: Number(tot?.n) || 0, today: byDay.get(today) || 0, daily };
+}
+
 trackers.get('/admin/all', async (c) => {
   const user = await verifyUser(c.req.raw, c.env);
   if (!isReporterOrAdmin(user)) return c.json({ error: 'Unauthorized' }, 401);
   const { results } = await c.env.DB.prepare('SELECT * FROM news_trackers ORDER BY status, updated_at DESC').all<Row>();
   const out = await Promise.all(results.map(async (t) => {
-    const { results: ups } = await c.env.DB.prepare(LATEST_SQL).bind(t.id).all<Row>();
-    return { ...trackerOut(t, ups[0] || null), updates: ups.map((u) => ({ ...updateOut(u, t), createdByName: u.created_by_name })) };
+    const [{ results: ups }, views] = await Promise.all([
+      c.env.DB.prepare(LATEST_SQL).bind(t.id).all<Row>(),
+      viewStats(c.env.DB, t.id).catch(() => null),
+    ]);
+    return { ...trackerOut(t, ups[0] || null), views, updates: ups.map((u) => ({ ...updateOut(u, t), createdByName: u.created_by_name })) };
   }));
   return c.json({ trackers: out, canEditTrackers: isAdmin(user) });
 });
