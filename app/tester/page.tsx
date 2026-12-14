@@ -24,7 +24,8 @@ export default function TesterPage() {
       <div style={{ maxWidth: '720px', margin: '0 auto', color: '#222', lineHeight: 1.6 }}>
         <a href="/" style={{ color: '#c41e3a', textDecoration: 'none', fontSize: '14px', fontWeight: 700 }}>← Back to Home</a>
 
-        <div style={{ marginTop: '18px', display: 'inline-flex', flexDirection: 'column', alignItems: 'center', background: gold, border: '3px solid ' + coal, borderRadius: '6px', padding: '4px 16px', lineHeight: 1.15 }}>
+        <div style={{ marginTop: '18px' }} />
+        <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', background: gold, border: '3px solid ' + coal, borderRadius: '6px', padding: '4px 16px', lineHeight: 1.15 }}>
           <span style={{ fontWeight: 700, fontSize: '15px', color: coal }}>परीक्षक चाहियो</span>
           <span style={{ fontWeight: 800, fontSize: '13px', letterSpacing: '0.06em', textTransform: 'uppercase', color: coal }}>Wanted: app testers</span>
         </div>
