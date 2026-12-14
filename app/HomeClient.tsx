@@ -6,6 +6,7 @@ import WeatherWarning from '@/components/WeatherWarning';
 import NewsTicker from '@/components/NewsTicker';
 import { appLink, isTesterPeriod } from '@/lib/appLink';
 import AppUpdateBanner from '@/components/AppUpdateBanner';
+import TesterDrive from '@/components/TesterDrive';
 import WeatherStrip from '@/components/WeatherStrip';
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -898,7 +899,7 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
       {isFront && <TrainHero main={leadStory} side={leadSide} />}
 
       <MarketsStrip isDarkMode={isDarkMode} />
-      <AppUpdateBanner isMobile={isMobile} />
+      {isTesterPeriod() ? <TesterDrive isMobile={isMobile} /> : <AppUpdateBanner isMobile={isMobile} />}
       {isMobile && <TodayCard compact />}
 
       {isMobile && (
