@@ -7,6 +7,12 @@
 // The game ends when no walled-off region holds pieces of both players, or
 // after TURN_LIMIT turns each. Every region that holds only your pieces is
 // your land; your score is its size. Pure functions with an injected rng.
+//
+// Shared by the website (solo, pass-and-play) and the Worker (online friend
+// rooms). The two copies -- lib/wallSiege.ts and cloudflare/src/lib/wallSiege.ts
+// -- must stay identical.
+
+import { HUMAN_EMOJI, cleanName, type Seat } from './traitorsTable';
 
 export const N = 7;
 export const TURN_LIMIT = 24; // per player
@@ -185,7 +191,7 @@ export function legalActions(s: WallState): Action[] {
   return out;
 }
 
-/** The bot: tries every move, keeps the one with the best land estimate (from its side), a little noise to vary games. */
+/** The bot (for whichever side is to move): tries every move, keeps the best land estimate, a little noise to vary games. */
 export function botAction(s: WallState, rng: Rng): Action | null {
   const acts = legalActions(s);
   if (!acts.length) return null;
@@ -195,8 +201,10 @@ export function botAction(s: WallState, rng: Rng): Action | null {
     const t = apply(s, a);
     const e = estimate(t);
     const tr = territory(t);
-    let v = e.theirs - e.mine + rng() * 0.8;
-    if (t.over) v += tr.land[1] > tr.land[0] ? 100 : tr.land[1] < tr.land[0] ? -100 : 0;
+    const me = s.turn;
+    const lead = me === 1 ? e.theirs - e.mine : e.mine - e.theirs;
+    let v = lead + rng() * 0.8;
+    if (t.over) v += Math.sign(tr.land[me] - tr.land[1 - me]) * 100;
     if (v > bestV) { bestV = v; best = a; }
   }
   return best;
@@ -209,4 +217,72 @@ export function pass(s: WallState): WallState {
   t.turn = (1 - t.turn) as Side;
   if (t.turns[0] >= TURN_LIMIT && t.turns[1] >= TURN_LIMIT) t.over = true;
   return t;
+}
+
+/** Can the side to move build or breach anywhere? If not, its turn passes. */
+export function canAct(s: WallState): boolean {
+  if (legalActions(s).length) return true;
+  if (!s.breach[s.turn]) return false;
+  return s.pieces.some((p, i) => p.side === s.turn && reach(s, i).some(([r, c]) => wallOptions(s, r, c, true).length > 0));
+}
+
+export function isLegal(s: WallState, a: Action): boolean {
+  const p = s.pieces[a.piece];
+  if (!p || p.side !== s.turn || !DIRS.includes(a.dir)) return false;
+  if (!reach(s, a.piece).some(([r, c]) => r === a.r && c === a.c)) return false;
+  if (a.breach && !s.breach[s.turn]) return false;
+  return wallOptions(s, a.r, a.c, !!a.breach).includes(a.dir);
+}
+
+/* ── Online rooms: two friends, host is blue (side 0), the guest red (side 1). ── */
+
+export const WALL_MOVE_TIMEOUT_MS = 90_000; // a missed turn is played by the bot
+export interface WallRoom {
+  game: 'walls';
+  phase: 'lobby' | 'play' | 'done';
+  seats: Seat[];
+  board: WallState;
+  moves: number;
+  turnStartedAt: number;
+}
+
+export function newWallLobby(hostName: string): WallRoom {
+  return { game: 'walls', phase: 'lobby', seats: [{ name: cleanName(hostName), emoji: HUMAN_EMOJI[0], bot: null }], board: newWallGame(), moves: 0, turnStartedAt: 0 };
+}
+export function addWallHuman(s: WallRoom, name: string): number | null {
+  if (s.phase !== 'lobby' || s.seats.length >= 2) return null;
+  s.seats.push({ name: cleanName(name), emoji: HUMAN_EMOJI[1], bot: null });
+  return 1;
+}
+export function startWalls(s: WallRoom, now: number): boolean {
+  if (s.phase !== 'lobby' || s.seats.length < 2) return false;
+  s.phase = 'play';
+  s.turnStartedAt = now;
+  return true;
+}
+function advance(s: WallRoom, next: WallState, now: number) {
+  s.board = next;
+  s.moves++;
+  s.turnStartedAt = now;
+  if (next.over) s.phase = 'done';
+}
+export function submitWallMove(s: WallRoom, seat: number, a: Action, now: number): boolean {
+  if (s.phase !== 'play' || seat !== s.board.turn || !isLegal(s.board, a)) return false;
+  advance(s, apply(s.board, a), now);
+  return true;
+}
+/** Passes a boxed-in side, and lets the bot play a turn that has timed out. */
+export function settleWalls(s: WallRoom, now: number, rng: Rng): boolean {
+  if (s.phase !== 'play') return false;
+  let changed = false;
+  for (let guard = 0; guard < 4 && s.phase === 'play'; guard++) {
+    if (!canAct(s.board)) { advance(s, pass(s.board), now); changed = true; continue; }
+    if (now - s.turnStartedAt > WALL_MOVE_TIMEOUT_MS) {
+      const a = botAction(s.board, rng);
+      advance(s, a ? apply(s.board, a) : pass(s.board), now);
+      changed = true;
+    }
+    break;
+  }
+  return changed;
 }
