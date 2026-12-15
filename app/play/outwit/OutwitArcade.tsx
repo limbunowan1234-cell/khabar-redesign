@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import styles from './outwit.module.css';
 import { bebas } from '@/lib/ashylumFont';
@@ -13,8 +13,8 @@ import {
   type AuctionState, type AuctionView, type Lot,
 } from '@/lib/bloodAuction';
 import {
-  N as WN, TURN_LIMIT as WALL_TURNS, apply as applyWall, blocked as blockedW, botAction, estimate, legalActions, newWallGame,
-  pass as passWall, reach, territory, wallOptions, type Dir as WDir, type WallState,
+  N as WN, TURN_LIMIT as WALL_TURNS, WALL_MOVE_TIMEOUT_MS, apply as applyWall, blocked as blockedW, botAction, estimate, newWallGame,
+  pass as passWall, canAct, reach, territory, wallOptions, type Action as WallAction, type Dir as WDir, type Side, type WallRoom, type WallState,
 } from '@/lib/wallSiege';
 
 type GameId = 'cipher' | 'knight' | 'auction' | 'walls' | 'traitor';
@@ -213,6 +213,7 @@ export default function OutwitArcade() {
   const [result, setResult] = useState<Result | null>(null);
   const [round, setRound] = useState(0); // remount key so "Play again" starts fresh
   const [showRules, setShowRules] = useState(true);
+  const [wallMode, setWallMode] = useState<WallMode>('solo');
   const t = T[lang];
   const { muted } = useVoice();
 
@@ -322,7 +323,7 @@ export default function OutwitArcade() {
               <span aria-hidden="true">👥</span>
               <span>
                 <b>{L(lang, 'Play with friends', 'दोस्तों के साथ खेलें')}</b>
-                <small>{L(lang, "Blood Auction or Traitor's Table. Make a room, share the link on WhatsApp.", 'ब्लड ऑक्शन या ट्रेटर्स टेबल। कमरा बनाएँ, WhatsApp पर लिंक भेजें।')}</small>
+                <small>{L(lang, "Blood Auction, Wall Siege or Traitor's Table. Make a room, share the link on WhatsApp.", 'ब्लड ऑक्शन, वॉल सीज या ट्रेटर्स टेबल। कमरा बनाएँ, WhatsApp पर लिंक भेजें।')}</small>
               </span>
               <span aria-hidden="true">→</span>
             </button>
@@ -379,19 +380,24 @@ export default function OutwitArcade() {
                 <ol className={styles.rulesList}>
                   {game!.rules[lang].map((r) => <li key={r}>{r}</li>)}
                 </ol>
-                <button className={game!.dark ? styles.btnRed : styles.btnGold} onClick={() => { stopVoice(); setShowRules(false); }}>
-                  {view === 'traitor' || view === 'auction' ? L(lang, 'Play solo vs bots', 'बॉट्स के ख़िलाफ़ अकेले खेलें') : L(lang, 'I understand — begin', 'समझ गया — शुरू करें')}
+                <button className={game!.dark ? styles.btnRed : styles.btnGold} onClick={() => { stopVoice(); setWallMode('solo'); setShowRules(false); }}>
+                  {view === 'traitor' || view === 'auction' ? L(lang, 'Play solo vs bots', 'बॉट्स के ख़िलाफ़ अकेले खेलें') : view === 'walls' ? L(lang, 'Play vs the bot', 'बॉट के ख़िलाफ़ खेलें') : L(lang, 'I understand — begin', 'समझ गया — शुरू करें')}
                 </button>
-                {(view === 'traitor' || view === 'auction') && (
+                {view === 'walls' && (
+                  <button className={styles.btnGhost} onClick={() => { stopVoice(); setWallMode('local'); setShowRules(false); }}>
+                    📱 {L(lang, 'Pass & play — 2 players, one phone', 'एक फ़ोन पर 2 खिलाड़ी')}
+                  </button>
+                )}
+                {(view === 'traitor' || view === 'auction' || view === 'walls') && (
                   <button className={styles.btnGhost} onClick={() => { setFriendsGame(view); setRoomCode(''); setView('friends'); }}>
-                    👥 {L(lang, 'Play with friends', 'दोस्तों के साथ खेलें')}
+                    👥 {view === 'walls' ? L(lang, 'Invite a friend — online', 'दोस्त को बुलाएँ — ऑनलाइन') : L(lang, 'Play with friends', 'दोस्तों के साथ खेलें')}
                   </button>
                 )}
               </div>
             ) : view === 'knight' ? (
               <KnightsTour key={round} lang={lang} onEnd={end('knight')} />
             ) : view === 'walls' ? (
-              <WallSiege key={round} lang={lang} onEnd={end('walls')} />
+              <WallSiege key={round + wallMode} lang={lang} mode={wallMode} onEnd={end('walls')} />
             ) : view === 'cipher' ? (
               <CipherLock key={round} lang={lang} onEnd={end('cipher')} />
             ) : view === 'auction' ? (
@@ -1398,44 +1404,92 @@ function KnightsTour({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
 
 const ARROW: Record<WDir, string> = { up: '↑', down: '↓', left: '←', right: '→' };
 
-function WallSiege({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
+type WallMode = 'solo' | 'local';
+
+/** Solo (vs the bot) or pass-and-play (two people, one phone). Online rooms use WallBoard via FriendsRoom. */
+function WallSiege({ lang, onEnd, mode }: { lang: Lang; onEnd: EndFn; mode: WallMode }) {
   const [s, setS] = useState<WallState>(() => newWallGame());
-  const [sel, setSel] = useState<number | null>(null);
-  const [dest, setDest] = useState<[number, number] | null>(null);
-  const [breachMode, setBreachMode] = useState(false);
   const [thinking, setThinking] = useState(false);
 
   // The bot answers after a short pause, so you can see its move land.
   useEffect(() => {
-    if (s.over || s.turn !== 1) return;
+    if (mode !== 'solo' || s.over || s.turn !== 1) return;
+    const t = window.setTimeout(() => setThinking(true), 0);
     const id = window.setTimeout(() => {
       const a = botAction(s, rand);
       setS(a ? applyWall(s, a) : passWall(s));
       setThinking(false);
     }, 700);
-    const t = window.setTimeout(() => setThinking(true), 0);
     return () => { clearTimeout(id); clearTimeout(t); };
-  }, [s]);
+  }, [s, mode]);
 
-  // You can be boxed in with no wall left to build: your turn passes.
-  const myActions = s.turn === 0 && !s.over ? legalActions(s) : null;
+  // A side boxed in with nothing left to build or breach passes.
+  const stuck = !s.over && (mode === 'local' || s.turn === 0) && !canAct(s);
   useEffect(() => {
-    if (myActions && myActions.length === 0 && !(s.breach[0] && s.pieces.some((p, i) => p.side === 0 && reach(s, i).some(([r, c]) => wallOptions(s, r, c, true).length)))) {
-      const id = window.setTimeout(() => setS(passWall(s)), 600);
-      return () => clearTimeout(id);
-    }
-  }, [myActions, s]);
+    if (!stuck) return;
+    const id = window.setTimeout(() => setS(passWall(s)), 600);
+    return () => clearTimeout(id);
+  }, [stuck, s]);
 
   const terr = territory(s);
-  const est = estimate(s);
-  useCallout(s.over ? 'walls-sealed' : !s.breach[0] ? 'walls-breach' : s.turns[0] === 0 && s.turn === 0 ? 'walls-start' : null);
+  const finish = () => {
+    const [me, bot] = terr.land;
+    const margin = me - bot;
+    const tier: Tier = margin >= 8 ? 'leader' : margin >= 0 ? 'survived' : margin >= -6 ? 'ashylum' : 'out';
+    onEnd(me, tier, margin > 0 ? `You walled off ${me} squares to the bot's ${bot}.` : margin === 0 ? `A draw: ${me} squares each.` : `The bot took ${bot} squares to your ${me}.`);
+  };
+  const names: [string, string] = mode === 'local'
+    ? [L(lang, 'Blue', 'नीला'), L(lang, 'Red', 'लाल')]
+    : [L(lang, 'You', 'आप'), L(lang, 'Bot', 'बॉट')];
 
-  const reachable = sel !== null && !dest ? reach(s, sel) : [];
+  return (
+    <WallBoard
+      s={s} lang={lang} names={names} mySide={mode === 'local' ? s.turn : 0} local={mode === 'local'}
+      status={s.turn === 1 && mode === 'solo' ? (thinking ? L(lang, 'Bot thinking…', 'बॉट सोच रहा…') : '…') : undefined}
+      onAction={(a) => setS(applyWall(s, a))}
+      footer={
+        mode === 'solo'
+          ? <button className={styles.btnGold} onClick={finish}>{L(lang, 'See your verdict', 'अपना फ़ैसला देखें')}</button>
+          : <button className={styles.btnGold} onClick={() => setS(newWallGame())}>{L(lang, 'Rematch', 'फिर से')}</button>
+      }
+    />
+  );
+}
+
+function WallBoard({
+  s, lang, names, mySide, local, status, busy, onAction, footer,
+}: {
+  s: WallState; lang: Lang; names: [string, string]; mySide: Side | null; local?: boolean; status?: string; busy?: boolean;
+  onAction: (a: WallAction) => void; footer?: ReactNode;
+}) {
+  const [sel, setSel] = useState<number | null>(null);
+  const [dest, setDest] = useState<[number, number] | null>(null);
+  const [breachMode, setBreachMode] = useState(false);
+  const myTurn = !s.over && mySide !== null && s.turn === mySide && !busy;
+  const terr = territory(s);
+  const est = estimate(s);
+  useCallout(s.over ? 'walls-sealed' : !s.breach[0] || !s.breach[1] ? 'walls-breach#' + (s.breach[0] ? 1 : 0) + (s.breach[1] ? 1 : 0) : s.turns[0] === 0 && s.turn === 0 ? 'walls-start' : null);
+
+  // A move from elsewhere (the bot, your friend) clears any half-made choice.
+  const stamp = s.turns[0] + s.turns[1];
+  const [seenStamp, setSeenStamp] = useState(stamp);
+  if (seenStamp !== stamp) {
+    setSeenStamp(stamp);
+    setSel(null);
+    setDest(null);
+    setBreachMode(false);
+  }
+
+  const reachable = myTurn && sel !== null && !dest ? reach(s, sel) : [];
   const tapCell = (r: number, c: number) => {
-    if (s.over || s.turn !== 0) return;
+    if (!myTurn) return;
     const pi = s.pieces.findIndex((p) => p.r === r && p.c === c);
-    if (!dest && pi >= 0 && s.pieces[pi].side === 0) {
-      setSel(pi === sel ? null : pi);
+    if (!dest && pi >= 0 && pi === sel) {
+      setDest([r, c]); // stay put and build here
+      return;
+    }
+    if (!dest && pi >= 0 && s.pieces[pi].side === s.turn) {
+      setSel(pi);
       return;
     }
     if (sel !== null && !dest && reachable.some(([y, x]) => y === r && x === c)) {
@@ -1446,34 +1500,25 @@ function WallSiege({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
   const build = (dir: WDir) => {
     if (sel === null || !dest) return;
     buzz(breachMode ? [40, 20, 40] : 20);
-    setS(applyWall(s, { piece: sel, r: dest[0], c: dest[1], dir, breach: breachMode }));
-    setSel(null);
-    setDest(null);
-    setBreachMode(false);
+    onAction({ piece: sel, r: dest[0], c: dest[1], dir, breach: breachMode });
   };
-  const cancel = () => { setDest(null); setBreachMode(false); };
   const options = dest ? wallOptions(s, dest[0], dest[1], breachMode) : [];
-
-  const finish = () => {
-    const [me, bot] = terr.land;
-    const margin = me - bot;
-    const tier: Tier = margin >= 8 ? 'leader' : margin >= 0 ? 'survived' : margin >= -6 ? 'ashylum' : 'out';
-    onEnd(me, tier, margin > 0 ? `You walled off ${me} squares to the bot's ${bot}.` : margin === 0 ? `A draw: ${me} squares each.` : `The bot took ${bot} squares to your ${me}.`);
-  };
+  const turnName = names[s.turn];
+  const myColour = mySide === 1 ? '●' : '◆';
 
   const piecesAt = new Map(s.pieces.map((p, i) => [p.r * WN + p.c, i]));
   return (
     <div className={`${styles.game} ${styles.gameWalls}`}>
       <div className={styles.purse}>
-        <div><span className={styles.statLabel}>{L(lang, 'Your land', 'आपकी ज़मीन')}</span><b className={styles.blueTxt}>{s.over ? terr.land[0] : `~${est.mine}`}</b></div>
+        <div><span className={styles.statLabel}>{names[0]}</span><b className={styles.blueTxt}>{s.over ? terr.land[0] : `~${est.mine}`}</b></div>
         <div className={styles.purseMid}>
-          {s.over ? L(lang, 'Sealed', 'बंद') : s.turn === 0 ? L(lang, 'Your move', 'आपकी चाल') : thinking ? L(lang, 'Bot thinking…', 'बॉट सोच रहा…') : '…'}
-          <small className={styles.turnNo}>{L(lang, 'Turn', 'चाल')} {Math.min(s.turns[0] + 1, WALL_TURNS)}/{WALL_TURNS}</small>
+          {s.over ? L(lang, 'Sealed', 'बंद') : status ?? (myTurn ? (local ? L(lang, `${turnName}'s move`, `${turnName} की चाल`) : L(lang, 'Your move', 'आपकी चाल')) : L(lang, `${turnName}'s move`, `${turnName} की चाल`))}
+          <small className={styles.turnNo}>{L(lang, 'Turn', 'चाल')} {Math.min(Math.max(s.turns[0], s.turns[1]) + 1, WALL_TURNS)}/{WALL_TURNS}</small>
         </div>
-        <div className={styles.purseR}><span className={styles.statLabel}>{L(lang, 'Bot land', 'बॉट ज़मीन')}</span><b className={styles.redTxt}>{s.over ? terr.land[1] : `~${est.theirs}`}</b></div>
+        <div className={styles.purseR}><span className={styles.statLabel}>{names[1]}</span><b className={styles.redTxt}>{s.over ? terr.land[1] : `~${est.theirs}`}</b></div>
       </div>
 
-      <div className={styles.wallBoard}>
+      <div className={`${styles.wallBoard} ${myTurn ? (s.turn === 0 ? styles.boardBlue : styles.boardRed) : ''}`}>
         {Array.from({ length: WN * WN }, (_, k) => {
           const r = Math.floor(k / WN);
           const c = k % WN;
@@ -1503,7 +1548,7 @@ function WallSiege({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
                 </span>
               )}
               {isDest && options.map((d) => (
-                <span key={d} className={`${styles.wallHandle} ${styles['wh_' + d]}`} onClick={(e) => { e.stopPropagation(); build(d); }} role="button" aria-label={`${breachMode ? 'Knock down' : 'Build'} wall ${d}`}>
+                <span key={d} className={`${styles.wallHandle} ${breachMode ? styles.whBreach : ''} ${styles['wh_' + d]}`} onClick={(e) => { e.stopPropagation(); build(d); }} role="button" aria-label={`${breachMode ? 'Knock down' : 'Build'} wall ${d}`}>
                   {ARROW[d]}
                 </span>
               ))}
@@ -1514,10 +1559,16 @@ function WallSiege({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
 
       {s.over ? (
         <>
-          <p className={`${styles.outcome} ${terr.land[0] < terr.land[1] ? styles.outcomeBad : ''}`}>
-            {terr.land[0] > terr.land[1] ? L(lang, `You win the siege · ${terr.land[0]}–${terr.land[1]}`, `आप जीते · ${terr.land[0]}–${terr.land[1]}`) : terr.land[0] === terr.land[1] ? L(lang, `Draw · ${terr.land[0]}–${terr.land[1]}`, `बराबरी · ${terr.land[0]}–${terr.land[1]}`) : L(lang, `The bot wins · ${terr.land[0]}–${terr.land[1]}`, `बॉट जीता · ${terr.land[0]}–${terr.land[1]}`)}
+          <p className={`${styles.outcome} ${mySide !== null && !local && terr.land[mySide] < terr.land[1 - mySide] ? styles.outcomeBad : ''}`}>
+            {terr.land[0] === terr.land[1]
+              ? L(lang, `Draw · ${terr.land[0]}–${terr.land[1]}`, `बराबरी · ${terr.land[0]}–${terr.land[1]}`)
+              : (() => {
+                const w = terr.land[0] > terr.land[1] ? 0 : 1;
+                const who = !local && w === mySide ? L(lang, 'You win the siege', 'आप जीते') : L(lang, `${names[w]} wins the siege`, `${names[w]} जीता`);
+                return `${w === 0 ? '◆' : '●'} ${who} · ${terr.land[0]}–${terr.land[1]}`;
+              })()}
           </p>
-          <button className={styles.btnGold} onClick={finish}>{L(lang, 'See your verdict', 'अपना फ़ैसला देखें')}</button>
+          {footer}
         </>
       ) : dest ? (
         <>
@@ -1526,9 +1577,9 @@ function WallSiege({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
               ? breachMode ? L(lang, 'Tap a red arrow to knock that wall down.', 'दीवार गिराने के लिए तीर दबाएँ।') : L(lang, 'Tap an arrow to build a wall on that side.', 'उस तरफ़ दीवार बनाने के लिए तीर दबाएँ।')
               : breachMode ? L(lang, 'No wall here to knock down.', 'यहाँ गिराने को दीवार नहीं।') : L(lang, 'No side left to wall here — pick another square.', 'यहाँ दीवार की जगह नहीं।')}
           </p>
-          <div className={styles.keyRow} style={{ gridTemplateColumns: s.breach[0] ? '1fr 1fr' : '1fr' }}>
-            <button className={styles.btnGhost} onClick={cancel}>← {L(lang, 'Back', 'वापस')}</button>
-            {s.breach[0] && (
+          <div className={styles.keyRow} style={{ gridTemplateColumns: s.breach[s.turn] ? '1fr 1fr' : '1fr' }}>
+            <button className={styles.btnGhost} onClick={() => { setDest(null); setBreachMode(false); }}>← {L(lang, 'Back', 'वापस')}</button>
+            {s.breach[s.turn] && (
               <button className={`${styles.btnGhost} ${breachMode ? styles.modeOn : ''}`} onClick={() => setBreachMode(!breachMode)} aria-pressed={breachMode}>
                 🔨 {L(lang, 'Breach (1×)', 'तोड़ें (1×)')}
               </button>
@@ -1537,12 +1588,16 @@ function WallSiege({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
         </>
       ) : (
         <p className={styles.note}>
-          {s.turn !== 0 ? L(lang, 'The bot is moving…', 'बॉट चल रहा है…') : sel === null ? L(lang, 'Tap one of your ◆ pieces.', 'अपना ◆ मोहरा चुनें।') : L(lang, 'Tap a glowing square to move there (or the piece itself to stay).', 'चमकते खाने पर जाएँ (या वहीं रहें)।')}
+          {!myTurn
+            ? mySide === null ? L(lang, 'Watching…', 'देख रहे हैं…') : L(lang, `Waiting for ${turnName}…`, `${turnName} का इंतज़ार…`)
+            : sel === null
+              ? local ? L(lang, `${turnName}: tap one of your ${s.turn === 0 ? '◆' : '●'} pieces.`, `${turnName}: अपना मोहरा चुनें।`) : L(lang, `Tap one of your ${myColour} pieces.`, `अपना ${myColour} मोहरा चुनें।`)
+              : L(lang, 'Tap a glowing square to move there (or the piece itself to stay).', 'चमकते खाने पर जाएँ (या वहीं रहें)।')}
         </p>
       )}
       <p className={styles.legend}>
-        <span><i className={styles.legMe} /> {L(lang, 'you', 'आप')}</span>
-        <span><i className={styles.legBot} /> {L(lang, 'bot', 'बॉट')}</span>
+        <span><i className={styles.legMe} /> {names[0]}</span>
+        <span><i className={styles.legBot} /> {names[1]}</span>
         <span>{L(lang, 'Solid colour = sealed land', 'गाढ़ा रंग = पक्की ज़मीन')}</span>
       </p>
     </div>
@@ -1704,9 +1759,12 @@ function BoardEntry({ lang, posted, game, onNamed }: { lang: Lang; posted: Poste
 /* ─────────────────────────── Friend rooms ─────────────────────────── */
 
 interface RoomAuth { code: string; token: string; seat: number }
-type FriendsGame = 'traitor' | 'auction';
-type RoomView = TableView | AuctionView;
+type FriendsGame = 'traitor' | 'auction' | 'walls';
+type RoomView = TableView | AuctionView | WallRoom;
 const isAuctionView = (v: RoomView): v is AuctionView => (v as AuctionView).game === 'auction';
+const isWallView = (v: RoomView): v is WallRoom => (v as WallRoom).game === 'walls';
+const gameOfView = (v: RoomView): FriendsGame => (isWallView(v) ? 'walls' : isAuctionView(v) ? 'auction' : 'traitor');
+const ROOM_GAME_LABEL: Record<FriendsGame, string> = { auction: '🩸 Blood Auction', walls: '🧱 Wall Siege', traitor: "🗡️ Traitor's Table" };
 
 async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(API + path, {
@@ -1748,7 +1806,7 @@ function FriendsRoom({
   }, [initialCode]);
 
   // Keep the page title in step with the room's game (a joined link can be either).
-  const roomGame: FriendsGame | null = view ? (isAuctionView(view) ? 'auction' : 'traitor') : null;
+  const roomGame: FriendsGame | null = view ? gameOfView(view) : null;
   useEffect(() => {
     if (roomGame) onGame(roomGame);
   }, [roomGame, onGame]);
@@ -1814,9 +1872,11 @@ function FriendsRoom({
 
   const invite = async () => {
     if (!auth) return;
-    const text = view && isAuctionView(view)
-      ? `Join my Outwit Blood Auction. 100 chips each — try to outbid me. Room ${auth.code}`
-      : `Join my Outwit table — Traitor's Table. Trust me… or don't. Room ${auth.code}`;
+    const text = view && isWallView(view)
+      ? `I challenge you to Wall Siege on Outwit — build walls, steal land. Room ${auth.code}`
+      : view && isAuctionView(view)
+        ? `Join my Outwit Blood Auction. 100 chips each — try to outbid me. Room ${auth.code}`
+        : `Join my Outwit table — Traitor's Table. Trust me… or don't. Room ${auth.code}`;
     if (navigator.share) {
       try { await navigator.share({ title: 'Outwit', text, url: roomLink(auth.code) }); return; } catch { /* cancelled */ }
     }
@@ -1836,7 +1896,12 @@ function FriendsRoom({
     const me = auth.seat;
     let score: number;
     let tier: Tier;
-    if (isAuctionView(view)) {
+    if (isWallView(view)) {
+      const land = territory(view.board).land;
+      score = land[me];
+      const margin = land[me] - land[1 - me];
+      tier = margin >= 8 ? 'leader' : margin >= 0 ? 'survived' : margin >= -6 ? 'ashylum' : 'out';
+    } else if (isAuctionView(view)) {
       score = view.pts[me];
       tier = auctionTier(view, me);
     } else {
@@ -1845,7 +1910,7 @@ function FriendsRoom({
       tier = !view.alive.includes(me) ? 'out' : (['leader', 'survived', 'survived', 'ashylum'] as Tier[])[st.indexOf(me)] ?? 'out';
     }
     say('tier-' + tier);
-    postScore(isAuctionView(view) ? 'auction' : 'traitor', score, tier, 'friends').then(setRoomRank);
+    postScore(gameOfView(view), score, tier, 'friends').then(setRoomRank);
   }, [finished, view, auth]);
 
   const err = error && <p className={`${styles.note} ${styles.outcomeBad}`}>{error}</p>;
@@ -1856,10 +1921,10 @@ function FriendsRoom({
       <div className={styles.game}>
         <h3 className={styles.ledgerTitle}>{L(lang, 'Play with friends', 'दोस्तों के साथ खेलें')}</h3>
         {!initialCode && (
-          <div className={styles.keyRow} style={{ gridTemplateColumns: '1fr 1fr' }} role="radiogroup" aria-label="Game">
-            {(['auction', 'traitor'] as FriendsGame[]).map((g) => (
+          <div className={styles.gamePick} role="radiogroup" aria-label="Game">
+            {(['walls', 'auction', 'traitor'] as FriendsGame[]).map((g) => (
               <button key={g} role="radio" aria-checked={game === g} className={`${styles.btnGhost} ${game === g ? styles.modeOn : ''}`} onClick={() => { setGame(g); onGame(g); }}>
-                {g === 'auction' ? '🩸 Blood Auction' : "🗡️ Traitor's Table"}
+                {ROOM_GAME_LABEL[g]}
               </button>
             ))}
           </div>
@@ -1867,7 +1932,9 @@ function FriendsRoom({
         <p className={styles.note}>
           {initialCode
             ? L(lang, 'Your friend invited you. Pick a nickname — no login.', 'आपके दोस्त ने बुलाया है। उपनाम चुनें — कोई लॉगिन नहीं।')
-            : game === 'auction'
+            : game === 'walls'
+              ? L(lang, 'A 1-on-1 duel: you are blue, your friend is red, each on their own phone. No login.', 'आमने-सामने: आप नीले, दोस्त लाल, अपने-अपने फ़ोन पर।')
+              : game === 'auction'
               ? L(lang, 'Up to 5 players, each on their own phone. Empty seats are filled by bots. No login.', '5 खिलाड़ी तक, हर कोई अपने फ़ोन पर। खाली सीटों पर बॉट। कोई लॉगिन नहीं।')
               : L(lang, 'Up to 7 players, each on their own phone. Empty seats are filled by bots. No login.', '7 खिलाड़ी तक, हर कोई अपने फ़ोन पर। खाली सीटों पर बॉट। कोई लॉगिन नहीं।')}
         </p>
@@ -1899,11 +1966,12 @@ function FriendsRoom({
   // Lobby.
   if (view.phase === 'lobby') {
     const host = auth.seat === 0;
-    const seats = isAuctionView(view) ? AUCTION_SEATS : 7;
+    const seats = isWallView(view) ? 2 : isAuctionView(view) ? AUCTION_SEATS : 7;
+    const walls = isWallView(view);
     return (
       <div className={styles.game}>
         <p className={styles.lotLabel} style={{ textAlign: 'center' }}>
-          {isAuctionView(view) ? '🩸 Blood Auction' : "🗡️ Traitor's Table"} · {L(lang, 'Room code', 'कमरा कोड')}
+          {ROOM_GAME_LABEL[gameOfView(view)]} · {L(lang, 'Room code', 'कमरा कोड')}
         </p>
         <div className={styles.roomCode}>{auth.code}</div>
         <div className={styles.keyRow} style={{ gridTemplateColumns: '1fr 1fr' }}>
@@ -1915,14 +1983,16 @@ function FriendsRoom({
             <li key={i} className={i === auth.seat ? styles.me : ''}>
               <span className={styles.lRank}>{i + 1}</span>
               <span className={styles.lName}>{p ? `${p.emoji} ${p.name}` : L(lang, '— open seat —', '— खाली सीट —')}</span>
-              <span className={styles.lPersona}>{p ? (i === 0 ? L(lang, 'host', 'होस्ट') : L(lang, 'friend', 'दोस्त')) : L(lang, 'a bot if nobody joins', 'कोई न जुड़े तो बॉट')}</span>
+              <span className={styles.lPersona}>
+                {walls ? (i === 0 ? L(lang, '◆ blue · host', '◆ नीला · होस्ट') : L(lang, '● red', '● लाल')) + (p ? '' : ' · ' + L(lang, 'waiting for a friend', 'दोस्त का इंतज़ार')) : p ? (i === 0 ? L(lang, 'host', 'होस्ट') : L(lang, 'friend', 'दोस्त')) : L(lang, 'a bot if nobody joins', 'कोई न जुड़े तो बॉट')}
+              </span>
               <span className={styles.lPts} />
             </li>
           ))}
         </ol>
         {host ? (
           <button className={styles.btnRed} disabled={busy || view.seats.length < 2} onClick={() => post('start', {})}>
-            {view.seats.length < 2 ? L(lang, 'Waiting for a friend to join…', 'किसी दोस्त के जुड़ने का इंतज़ार…') : L(lang, `Start with ${view.seats.length} players + ${seats - view.seats.length} bots`, `${view.seats.length} खिलाड़ी + ${seats - view.seats.length} बॉट के साथ शुरू`)}
+            {view.seats.length < 2 ? L(lang, 'Waiting for a friend to join…', 'किसी दोस्त के जुड़ने का इंतज़ार…') : walls ? L(lang, 'Start the siege', 'घेराबंदी शुरू करें') : L(lang, `Start with ${view.seats.length} players + ${seats - view.seats.length} bots`, `${view.seats.length} खिलाड़ी + ${seats - view.seats.length} बॉट के साथ शुरू`)}
           </button>
         ) : (
           <p className={styles.note}>{L(lang, 'Waiting for the host to start…', 'होस्ट के शुरू करने का इंतज़ार…')}</p>
@@ -1936,7 +2006,9 @@ function FriendsRoom({
   return (
     <>
       <p className={styles.note} style={{ marginBottom: 10 }}>{L(lang, 'Room', 'कमरा')} <b>{auth.code}</b></p>
-      {isAuctionView(view) ? (
+      {isWallView(view) ? (
+        <RoomWalls view={view} me={auth.seat} lang={lang} busy={busy} onAction={(a) => post('move', { action: a, round: view.moves })} />
+      ) : isAuctionView(view) ? (
         <AuctionBoard view={view} me={auth.seat} lang={lang} busy={busy} onBid={(n) => post('move', { bid: n, round: view.index })} />
       ) : (
         <TableBoard view={view} me={auth.seat} lang={lang} busy={busy} onMove={(m) => m && post('move', { move: m, round: view.round })} />
@@ -1951,5 +2023,26 @@ function FriendsRoom({
         </div>
       )}
     </>
+  );
+}
+
+/** Online Wall Siege: the room's board, with the turn clock (a missed turn is played by the bot). */
+function RoomWalls({ view, me, lang, busy, onAction }: { view: WallRoom; me: number; lang: Lang; busy: boolean; onAction: (a: WallAction) => void }) {
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    if (view.phase !== 'play') return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [view.phase]);
+  const left = Math.max(0, Math.ceil((view.turnStartedAt + WALL_MOVE_TIMEOUT_MS - now) / 1000));
+  const names: [string, string] = [view.seats[0]?.name ?? 'Blue', view.seats[1]?.name ?? 'Red'];
+  const side = me === 0 || me === 1 ? (me as Side) : null;
+  const yours = side !== null && view.board.turn === side;
+  return (
+    <WallBoard
+      s={view.board} lang={lang} names={names} mySide={side} busy={busy}
+      status={view.phase === 'play' && now > 0 ? `${yours ? L(lang, 'Your move', 'आपकी चाल') : names[view.board.turn]} · ⏱ ${left}s` : undefined}
+      onAction={onAction}
+    />
   );
 }

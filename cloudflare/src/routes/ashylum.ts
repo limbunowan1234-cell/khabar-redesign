@@ -7,6 +7,9 @@ import {
   AUCTION_SEATS, BID_TIMEOUT_MS, addAuctionHuman, auctionHumans, auctionView, bidsWaiting, newAuctionLobby, resolveLot,
   startAuction, submitBid, type AuctionState,
 } from '../lib/bloodAuction';
+import {
+  addWallHuman, newWallLobby, settleWalls, startWalls, submitWallMove, type Action as WallAction, type WallRoom,
+} from '../lib/wallSiege';
 
 type Bindings = { DB: D1Database; AUTH_JWT_SECRET: string };
 
@@ -14,7 +17,7 @@ export const ashylum = new Hono<{ Bindings: Bindings }>();
 
 // Friend rooms for the Ashylum practice games at /play/ashylum: Traitor's
 // Table (state without a `game` field, from before Blood Auction rooms
-// existed) and Blood Auction (`game: 'auction'`). No login: each browser gets a random seat token. Clients
+// existed), Blood Auction (`game: 'auction'`) and Wall Siege (`game: 'walls'`). No login: each browser gets a random seat token. Clients
 // poll GET /rooms/:code every couple of seconds; a round resolves as soon as
 // every paired human has moved, or lazily on the next request once
 // MOVE_TIMEOUT_MS has passed (missing moves count as Trust).
@@ -23,12 +26,14 @@ const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MAX_ROOMS_PER_DAY = 40;
 
 interface Row { code: string; state: string; tokens: string; version: number }
-type AnyState = TableState | AuctionState;
+// Wall Siege rooms (`game: 'walls'`) are two friends, no bots, nothing hidden.
+type AnyState = TableState | AuctionState | WallRoom;
 const isAuction = (s: AnyState): s is AuctionState => (s as AuctionState).game === 'auction';
-const view = (s: AnyState, seat: number) => (isAuction(s) ? auctionView(s, seat) : viewFor(s, seat));
-const seatLimit = (s: AnyState) => (isAuction(s) ? AUCTION_SEATS : MAX_HUMANS);
-const humanCount = (s: AnyState) => (isAuction(s) ? auctionHumans(s) : humans(s)).length;
-const roundOf = (s: AnyState) => (isAuction(s) ? s.index : s.round);
+const isWalls = (s: AnyState): s is WallRoom => (s as WallRoom).game === 'walls';
+const view = (s: AnyState, seat: number) => (isWalls(s) ? s : isAuction(s) ? auctionView(s, seat) : viewFor(s, seat));
+const seatLimit = (s: AnyState) => (isWalls(s) ? 2 : isAuction(s) ? AUCTION_SEATS : MAX_HUMANS);
+const humanCount = (s: AnyState) => (isWalls(s) ? s.seats.length : (isAuction(s) ? auctionHumans(s) : humans(s)).length);
+const roundOf = (s: AnyState) => (isWalls(s) ? s.moves : isAuction(s) ? s.index : s.round);
 type Tokens = Record<string, number>;
 
 const rng = () => Math.random();
@@ -87,6 +92,7 @@ async function mutate(
 // Resolves the round if everyone has moved or time ran out.
 function settle(s: AnyState, now: number): boolean {
   if (s.phase !== 'play') return false;
+  if (isWalls(s)) return settleWalls(s, now, rng);
   if (isAuction(s)) {
     if (bidsWaiting(s).length === 0 || now - s.roundStartedAt > BID_TIMEOUT_MS) {
       resolveLot(s, rng, now);
@@ -106,7 +112,7 @@ const seatOf = (tokens: Tokens, token: unknown) => (typeof token === 'string' &&
 ashylum.post('/rooms', async (c) => {
   const body = await c.req.json<{ name?: string; game?: string }>().catch(() => ({}) as { name?: string; game?: string });
   if (!(await takeLimit(c.env, c.req.header('cf-connecting-ip') ?? null))) return c.json({ error: 'Too many rooms today' }, 429);
-  const state: AnyState = body.game === 'auction' ? newAuctionLobby(body.name ?? '') : newLobby(body.name ?? '');
+  const state: AnyState = body.game === 'walls' ? newWallLobby(body.name ?? '') : body.game === 'auction' ? newAuctionLobby(body.name ?? '') : newLobby(body.name ?? '');
   const token = newToken();
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomString(6, CODE_ALPHABET);
@@ -126,7 +132,7 @@ ashylum.post('/rooms/:code/join', async (c) => {
   const r = await mutate(c.env, code, (s, t) => {
     if (s.phase !== 'lobby') return 'This game has already started';
     if (s.seats.length >= seatLimit(s)) return 'This room is full';
-    seat = isAuction(s) ? addAuctionHuman(s, body.name ?? '') : addHuman(s, body.name ?? '');
+    seat = isWalls(s) ? addWallHuman(s, body.name ?? '') : isAuction(s) ? addAuctionHuman(s, body.name ?? '') : addHuman(s, body.name ?? '');
     if (seat === null) return 'This room is full';
     t[token] = seat;
     return true;
@@ -144,7 +150,8 @@ ashylum.post('/rooms/:code/start', async (c) => {
     if (seat !== 0) return 'Only the host can start';
     if (s.phase !== 'lobby') return false;
     if (humanCount(s) < 2) return 'Invite at least one friend first';
-    if (isAuction(s)) startAuction(s, rng, Date.now());
+    if (isWalls(s)) startWalls(s, Date.now());
+    else if (isAuction(s)) startAuction(s, rng, Date.now());
     else startTable(s, rng, Date.now());
     return true;
   });
@@ -154,14 +161,17 @@ ashylum.post('/rooms/:code/start', async (c) => {
 
 ashylum.post('/rooms/:code/move', async (c) => {
   const code = c.req.param('code').toUpperCase();
-  type MoveBody = { token?: string; move?: Move; bid?: number; round?: number };
+  type MoveBody = { token?: string; move?: Move; bid?: number; action?: WallAction; round?: number };
   const body = await c.req.json<MoveBody>().catch(() => ({}) as MoveBody);
   let seat: number | null = null;
   const r = await mutate(c.env, code, (s, t) => {
     seat = seatOf(t, body.token);
     if (seat === null) return 'Not in this room';
     if (s.phase !== 'play' || body.round !== roundOf(s)) return settle(s, Date.now());
-    const ok = isAuction(s) ? submitBid(s, seat, Number(body.bid)) : submitMove(s, seat, body.move as Move);
+    const a = body.action;
+    const ok = isWalls(s)
+      ? !!a && typeof a === 'object' && submitWallMove(s, seat, { piece: Number(a.piece), r: Number(a.r), c: Number(a.c), dir: a.dir, breach: !!a.breach }, Date.now())
+      : isAuction(s) ? submitBid(s, seat, Number(body.bid)) : submitMove(s, seat, body.move as Move);
     if (!ok) return settle(s, Date.now());
     settle(s, Date.now());
     return true;
