@@ -10,6 +10,7 @@ import {
 import {
   addWallHuman, newWallLobby, settleWalls, startWalls, submitWallMove, type Action as WallAction, type WallRoom,
 } from '../lib/wallSiege';
+import { cleanChat } from '../lib/chatFilter';
 
 type Bindings = { DB: D1Database; AUTH_JWT_SECRET: string };
 
@@ -59,6 +60,7 @@ async function takeLimit(env: Bindings, ip: string | null, kind = '', max = MAX_
     env.DB.prepare("DELETE FROM ashylum_limits WHERE day < date('now', '-3 days')"),
     env.DB.prepare("DELETE FROM ashylum_rooms WHERE updated_at < datetime('now', '-2 days')"),
   ]);
+  if (kind === '') await sweepTalk(env);
   return true;
 }
 
@@ -191,7 +193,132 @@ ashylum.get('/rooms/:code', async (c) => {
   });
   if (!r.ok) return c.json({ error: r.error }, r.status);
   // Spectators (no token) see the table from an empty seat.
-  return c.json({ seat, view: view(r.state, seat ?? -1) });
+  const out: Record<string, unknown> = { seat, view: view(r.state, seat ?? -1) };
+  // Seated players also get the room's talk: new chat lines, who has voice on,
+  // and voice-call signals addressed to them. Older clients don't send
+  // `talk` and get the plain response.
+  if (seat !== null && c.req.query('talk') === '1') {
+    Object.assign(out, await talkFor(c.env, code, seat, {
+      chat: c.req.query('chat'), sig: c.req.query('sig'), voice: c.req.query('voice') === '1',
+    }));
+  }
+  return c.json(out);
+});
+
+/* ─────────────── Room talk: chat and voice ─────────────── */
+
+// Chat lines live in ashylum_chat; voice calls are direct phone-to-phone
+// WebRTC audio, and the Worker only passes each pair of phones their offer and
+// answer (ashylum_signals) and tracks whose mic is on (ashylum_voice).
+const VOICE_ALIVE_MS = 12_000;
+const SIGNAL_TTL_MS = 60_000;
+const CHAT_PAGE = 40;
+const CHAT_ROOM_CAP = 600;
+
+async function sweepTalk(env: Bindings) {
+  const old = Date.now() - 2 * 24 * 3600_000;
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM ashylum_chat WHERE at < ?').bind(old),
+    env.DB.prepare('DELETE FROM ashylum_voice WHERE at < ?').bind(Date.now() - 3600_000),
+    env.DB.prepare('DELETE FROM ashylum_signals WHERE at < ?').bind(Date.now() - 600_000),
+  ]);
+}
+
+const cursor = (v: string | undefined) => (v !== undefined && /^\d{1,15}$/.test(v) ? Number(v) : null);
+
+async function talkFor(env: Bindings, code: string, seat: number, q: { chat?: string; sig?: string; voice: boolean }) {
+  const now = Date.now();
+  const chatAfter = cursor(q.chat);
+  const sigAfter = cursor(q.sig);
+  if (q.voice) {
+    // Heartbeat, written at most every 4 s per seat.
+    await env.DB.prepare(
+      'INSERT INTO ashylum_voice (code, seat, at) VALUES (?, ?, ?) ON CONFLICT (code, seat) DO UPDATE SET at = excluded.at WHERE ashylum_voice.at < excluded.at - 4000',
+    ).bind(code, seat, now).run();
+  }
+  const [chat, voice, sig] = await env.DB.batch([
+    chatAfter === null
+      ? env.DB.prepare('SELECT id, seat, text, at FROM (SELECT id, seat, text, at FROM ashylum_chat WHERE code = ? ORDER BY id DESC LIMIT ?) ORDER BY id').bind(code, CHAT_PAGE)
+      : env.DB.prepare('SELECT id, seat, text, at FROM ashylum_chat WHERE code = ? AND id > ? ORDER BY id LIMIT ?').bind(code, chatAfter, CHAT_PAGE),
+    env.DB.prepare('SELECT seat FROM ashylum_voice WHERE code = ? AND at > ? ORDER BY seat').bind(code, now - VOICE_ALIVE_MS),
+    sigAfter === null
+      // First poll: start the cursor at the newest signal, so old ones are skipped.
+      ? env.DB.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM ashylum_signals')
+      : env.DB.prepare('SELECT id, from_seat AS "from", kind, data FROM ashylum_signals WHERE code = ? AND to_seat = ? AND id > ? AND at > ? ORDER BY id LIMIT 20')
+        .bind(code, seat, sigAfter, now - SIGNAL_TTL_MS),
+  ]);
+  const signals = sigAfter === null ? [] : (sig.results as { id: number; from: number; kind: string; data: string }[]);
+  const sigCursor = sigAfter === null ? (sig.results[0] as { id: number }).id : signals.reduce((m, x) => Math.max(m, x.id), sigAfter);
+  return {
+    chat: chat.results,
+    voice: (voice.results as { seat: number }[]).map((x) => x.seat),
+    signals,
+    sigCursor,
+  };
+}
+
+// The seat behind a token, for talk routes (they never touch the game state).
+async function seatFor(env: Bindings, code: string, token: unknown): Promise<{ seat: number; seats: number } | null> {
+  if (!isCode(code)) return null;
+  const row = await load(env, code);
+  if (!row) return null;
+  const seat = seatOf(JSON.parse(row.tokens) as Tokens, token);
+  if (seat === null) return null;
+  return { seat, seats: (JSON.parse(row.state) as AnyState).seats.length };
+}
+
+// POST /rooms/:code/chat {token, text}
+ashylum.post('/rooms/:code/chat', async (c) => {
+  const code = c.req.param('code').toUpperCase();
+  const body = await c.req.json<{ token?: string; text?: string }>().catch(() => ({}) as { token?: string; text?: string });
+  const who = await seatFor(c.env, code, body.token);
+  if (!who) return c.json({ error: 'Not in this room' }, 403);
+  const text = cleanChat(body.text);
+  if (!text) return c.json({ error: 'Say something first' }, 400);
+  const now = Date.now();
+  const [last, count] = await c.env.DB.batch([
+    c.env.DB.prepare('SELECT MAX(at) AS at FROM ashylum_chat WHERE code = ? AND seat = ?').bind(code, who.seat),
+    c.env.DB.prepare('SELECT COUNT(*) AS n FROM ashylum_chat WHERE code = ?').bind(code),
+  ]);
+  if (now - ((last.results[0] as { at: number | null }).at ?? 0) < 900) return c.json({ error: 'Slow down a little' }, 429);
+  if ((count.results[0] as { n: number }).n >= CHAT_ROOM_CAP) return c.json({ error: 'This room’s chat is full' }, 429);
+  const ins = await c.env.DB.prepare('INSERT INTO ashylum_chat (code, seat, text, at) VALUES (?, ?, ?, ?)').bind(code, who.seat, text, now).run();
+  return c.json({ id: ins.meta.last_row_id, seat: who.seat, text, at: now });
+});
+
+// POST /rooms/:code/voice {token, on} -> mic on (heartbeat) or off.
+ashylum.post('/rooms/:code/voice', async (c) => {
+  const code = c.req.param('code').toUpperCase();
+  const body = await c.req.json<{ token?: string; on?: boolean }>().catch(() => ({}) as { token?: string; on?: boolean });
+  const who = await seatFor(c.env, code, body.token);
+  if (!who) return c.json({ error: 'Not in this room' }, 403);
+  if (body.on) {
+    await c.env.DB.prepare('INSERT INTO ashylum_voice (code, seat, at) VALUES (?, ?, ?) ON CONFLICT (code, seat) DO UPDATE SET at = excluded.at')
+      .bind(code, who.seat, Date.now()).run();
+  } else {
+    await c.env.DB.prepare('DELETE FROM ashylum_voice WHERE code = ? AND seat = ?').bind(code, who.seat).run();
+  }
+  return c.json({ ok: true });
+});
+
+// POST /rooms/:code/signal {token, to, kind, data} -> a WebRTC offer or answer for one seat.
+ashylum.post('/rooms/:code/signal', async (c) => {
+  const code = c.req.param('code').toUpperCase();
+  type SigBody = { token?: string; to?: number; kind?: string; data?: string };
+  const body = await c.req.json<SigBody>().catch(() => ({}) as SigBody);
+  const who = await seatFor(c.env, code, body.token);
+  if (!who) return c.json({ error: 'Not in this room' }, 403);
+  const to = Number(body.to);
+  if (!Number.isInteger(to) || to < 0 || to >= who.seats || to === who.seat) return c.json({ error: 'Bad seat' }, 400);
+  if (body.kind !== 'offer' && body.kind !== 'answer') return c.json({ error: 'Bad signal' }, 400);
+  if (typeof body.data !== 'string' || body.data.length > 16_000) return c.json({ error: 'Bad signal' }, 400);
+  const now = Date.now();
+  const recent = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM ashylum_signals WHERE code = ? AND from_seat = ? AND at > ?')
+    .bind(code, who.seat, now - 60_000).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= 40) return c.json({ error: 'Slow down a little' }, 429);
+  await c.env.DB.prepare('INSERT INTO ashylum_signals (code, from_seat, to_seat, kind, data, at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(code, who.seat, to, body.kind, body.data, now).run();
+  return c.json({ ok: true });
 });
 
 /* ─────────────── Leaderboard: games played and today's top 10 ─────────────── */

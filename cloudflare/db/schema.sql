@@ -715,3 +715,31 @@ CREATE TABLE ashylum_plays (
   count  INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (game, day)
 );
+
+-- OUTWIT room talk (migrations/2026-12-16-ashylum-talk.sql)
+CREATE TABLE ashylum_chat (
+  id    INTEGER PRIMARY KEY AUTOINCREMENT,
+  code  TEXT NOT NULL,
+  seat  INTEGER NOT NULL,
+  text  TEXT NOT NULL,
+  at    INTEGER NOT NULL                  -- ms since epoch
+);
+CREATE INDEX ashylum_chat_room ON ashylum_chat (code, id);
+
+CREATE TABLE ashylum_voice (
+  code  TEXT NOT NULL,
+  seat  INTEGER NOT NULL,
+  at    INTEGER NOT NULL,                 -- last heartbeat, ms
+  PRIMARY KEY (code, seat)
+);
+
+CREATE TABLE ashylum_signals (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  code       TEXT NOT NULL,
+  from_seat  INTEGER NOT NULL,
+  to_seat    INTEGER NOT NULL,
+  kind       TEXT NOT NULL,               -- offer | answer
+  data       TEXT NOT NULL,
+  at         INTEGER NOT NULL
+);
+CREATE INDEX ashylum_signals_to ON ashylum_signals (code, to_seat, id);
