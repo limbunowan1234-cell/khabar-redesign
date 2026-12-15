@@ -1,4 +1,4 @@
-// Blood Auction rules (Ashylum practice), shared by the website (solo games
+// Blood Auction rules (Outwit arcade), shared by the website (solo games
 // run in the browser) and the Worker (friend rooms run on the server). The two
 // copies -- cloudflare/src/lib/bloodAuction.ts and lib/bloodAuction.ts -- must
 // stay identical; they are separate files only because the Worker and the
@@ -182,17 +182,22 @@ export function auctionTier(s: Pick<AuctionState, 'seats' | 'pts' | 'chips'>, se
 
 // What one player may see: the current lot, the lots still to come (sorted,
 // so the order stays secret), and which humans have bid -- never their bids.
+// Rivals' points stay hidden (sent as 0, with ptsHidden) until the auction
+// ends: players must remember who won what.
 export interface AuctionView extends Omit<AuctionState, 'lots' | 'pending'> {
   lot: Lot | null;
   upcoming: Lot[];
   totalLots: number;
   moved: number[];
   myBid: number | null;
+  ptsHidden?: boolean;
 }
 export function auctionView(s: AuctionState, seat: number): AuctionView {
   const { lots, pending, ...rest } = s;
   return {
     ...rest,
+    pts: s.phase === 'done' ? s.pts : s.pts.map((p, i) => (i === seat ? p : 0)),
+    ptsHidden: s.phase !== 'done',
     lot: s.phase === 'play' ? lots[s.index] : null,
     upcoming: s.phase === 'play' ? [...lots.slice(s.index + 1)].sort((a, b) => b.v - a.v) : [],
     totalLots: lots.length,

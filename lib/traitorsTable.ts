@@ -1,4 +1,4 @@
-// Traitor's Table rules (Ashylum practice), shared by the website (solo games
+// Traitor's Table rules (Outwit arcade), shared by the website (solo games
 // run in the browser) and the Worker (friend rooms run on the server). The two
 // copies -- cloudflare/src/lib/traitorsTable.ts and lib/traitorsTable.ts --
 // must stay identical; they are separate files only because the Worker and
@@ -218,7 +218,7 @@ export function resolveRound(s: TableState, rng: Rng, now: number) {
   }
 }
 
-// Day Leader / Survived / Ashylum / Eliminated for a seat at the end.
+// Day Leader / Survived / the Pit / Eliminated for a seat at the end.
 export function tierOf(s: PublicTable, seat: number): 'leader' | 'survived' | 'ashylum' | 'out' {
   if (!s.alive.includes(seat)) return 'out';
   const rank = standings(s).indexOf(seat) + 1;

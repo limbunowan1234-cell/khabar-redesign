@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import styles from './apps.module.css';
 import AppCard, { AppIcon, RatingBadge, blurb } from './AppCard';
-import AshylumBanner from './AshylumBanner';
+import OutwitBanner from './OutwitBanner';
 import {
   DOWNLOAD_CATEGORIES, appHref, categoryMeta, formatCount, imageUrl, primaryAction, type DownloadItem,
 } from '@/lib/downloadCategories';
@@ -127,7 +127,7 @@ export default function AppsClient({ items }: { items: DownloadItem[] }) {
 
       <div className={styles.shell}>
         <div className={styles.pull}>
-          <AshylumBanner />
+          <OutwitBanner />
         </div>
         {items.length === 0 ? (
           <div className={`${styles.empty} ${styles.afterBanner}`}>

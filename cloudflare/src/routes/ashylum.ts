@@ -44,11 +44,11 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function takeLimit(env: Bindings, ip: string | null): Promise<boolean> {
+async function takeLimit(env: Bindings, ip: string | null, kind = '', max = MAX_ROOMS_PER_DAY): Promise<boolean> {
   const day = new Date().toISOString().slice(0, 10);
-  const key = await sha256((ip || 'unknown') + '|ashylum|' + env.AUTH_JWT_SECRET);
+  const key = await sha256((ip || 'unknown') + '|ashylum' + kind + '|' + env.AUTH_JWT_SECRET);
   const used = await env.DB.prepare('SELECT count FROM ashylum_limits WHERE ip_hash = ? AND day = ?').bind(key, day).first<{ count: number }>();
-  if ((used?.count || 0) >= MAX_ROOMS_PER_DAY) return false;
+  if ((used?.count || 0) >= max) return false;
   await env.DB.batch([
     env.DB.prepare('INSERT INTO ashylum_limits (ip_hash, day, count) VALUES (?, ?, 1) ON CONFLICT (ip_hash, day) DO UPDATE SET count = count + 1').bind(key, day),
     env.DB.prepare("DELETE FROM ashylum_limits WHERE day < date('now', '-3 days')"),
@@ -182,4 +182,102 @@ ashylum.get('/rooms/:code', async (c) => {
   if (!r.ok) return c.json({ error: r.error }, r.status);
   // Spectators (no token) see the table from an empty seat.
   return c.json({ seat, view: view(r.state, seat ?? -1) });
+});
+
+/* ─────────────── Leaderboard: games played and today's top 10 ─────────────── */
+
+const GAMES = ['cipher', 'auction', 'traitor'] as const;
+type GameId = (typeof GAMES)[number];
+const TIERS = ['leader', 'survived', 'ashylum', 'out'];
+// Highest score each game can really produce; anything outside is rejected.
+const SCORE_RANGE: Record<GameId, [number, number]> = { cipher: [0, 1300], auction: [-16, 52], traitor: [-20, 50] };
+const MAX_SCORES_PER_DAY = 150;
+const BOARD_SIZE = 10;
+
+// The leaderboard day follows India time, so it turns over at midnight IST.
+const indiaDay = (offsetDays = 0) => new Date(Date.now() + 5.5 * 3600_000 + offsetDays * 86_400_000).toISOString().slice(0, 10);
+const cleanNick = (v: unknown) =>
+  String(v ?? '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+const isPid = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9]{12,40}$/.test(v);
+
+interface BoardRow { name: string; score: number; tier: string; pid: string }
+
+async function board(env: Bindings, game: GameId, day: string, limit = BOARD_SIZE) {
+  // Each player's best score that day; earliest wins a tie.
+  const r = await env.DB.prepare(
+    `SELECT name, score, tier, pid FROM (
+       SELECT name, score, tier, pid, created_at,
+              ROW_NUMBER() OVER (PARTITION BY pid ORDER BY score DESC, created_at ASC) AS n
+       FROM ashylum_scores WHERE day = ? AND game = ? AND name != ''
+     ) WHERE n = 1 ORDER BY score DESC, created_at ASC LIMIT ?`,
+  ).bind(day, game, limit).all<BoardRow>();
+  return r.results;
+}
+
+// POST /scores { game, score, tier, mode, pid, name? } -> { id, claim, rank }
+// Called once per finished game. Counts the play; with a name it also goes on the board.
+ashylum.post('/scores', async (c) => {
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+  const game = b.game as GameId;
+  const score = Number(b.score);
+  if (!GAMES.includes(game) || !Number.isInteger(score) || !isPid(b.pid) || !TIERS.includes(String(b.tier))) return c.json({ error: 'Bad score' }, 400);
+  const [lo, hi] = SCORE_RANGE[game];
+  if (score < lo || score > hi) return c.json({ error: 'Bad score' }, 400);
+  if (!(await takeLimit(c.env, c.req.header('cf-connecting-ip') ?? null, '-scores', MAX_SCORES_PER_DAY))) return c.json({ error: 'Too many games today' }, 429);
+  const day = indiaDay();
+  const name = cleanNick(b.name);
+  const claim = newToken();
+  const mode = b.mode === 'friends' ? 'friends' : 'solo';
+  const [ins] = await c.env.DB.batch([
+    c.env.DB.prepare('INSERT INTO ashylum_scores (day, game, pid, name, score, tier, mode, claim) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
+      .bind(day, game, b.pid, name, score, String(b.tier), mode, claim),
+    c.env.DB.prepare('INSERT INTO ashylum_plays (game, day, count) VALUES (?, ?, 1) ON CONFLICT (game, day) DO UPDATE SET count = count + 1').bind(game, day),
+    c.env.DB.prepare("DELETE FROM ashylum_scores WHERE day < date('now', '-60 days')"),
+  ]);
+  const id = (ins.results[0] as { id: number }).id;
+  return c.json({ id, claim, rank: name ? await rankOf(c.env, game, day, b.pid as string) : null });
+});
+
+async function rankOf(env: Bindings, game: GameId, day: string, pid: string): Promise<number | null> {
+  const rows = await board(env, game, day, 1000);
+  const i = rows.findIndex((r) => r.pid === pid);
+  return i < 0 ? null : i + 1;
+}
+
+// POST /scores/:id/name { claim, name } -> { rank }  (put an unnamed game on the board)
+ashylum.post('/scores/:id/name', async (c) => {
+  const b = await c.req.json<{ claim?: string; name?: string }>().catch(() => ({}) as { claim?: string; name?: string });
+  const name = cleanNick(b.name);
+  if (!name || typeof b.claim !== 'string') return c.json({ error: 'Pick a nickname' }, 400);
+  const row = await c.env.DB.prepare("SELECT game, day, pid FROM ashylum_scores WHERE id = ? AND claim = ? AND name = ''")
+    .bind(Number(c.req.param('id')), b.claim).first<{ game: GameId; day: string; pid: string }>();
+  if (!row) return c.json({ error: 'Score not found' }, 404);
+  await c.env.DB.prepare('UPDATE ashylum_scores SET name = ? WHERE id = ?').bind(name, Number(c.req.param('id'))).run();
+  return c.json({ rank: await rankOf(c.env, row.game, row.day, row.pid) });
+});
+
+// GET /leaderboard?pid= -> per game: today's top 10, yesterday's Day Leader, games played.
+ashylum.get('/leaderboard', async (c) => {
+  const today = indiaDay();
+  const yesterday = indiaDay(-1);
+  const pid = c.req.query('pid');
+  const plays = await c.env.DB.prepare(
+    'SELECT game, SUM(CASE WHEN day = ? THEN count ELSE 0 END) AS today, SUM(count) AS total FROM ashylum_plays GROUP BY game',
+  ).bind(today).all<{ game: GameId; today: number; total: number }>();
+  const games = await Promise.all(
+    GAMES.map(async (g) => {
+      const top = await board(c.env, g, today);
+      const prev = await board(c.env, g, yesterday, 1);
+      const p = plays.results.find((r) => r.game === g);
+      return {
+        game: g,
+        top: top.map((r) => ({ name: r.name, score: r.score, tier: r.tier, me: !!pid && r.pid === pid })),
+        yesterday: prev[0] ? { name: prev[0].name, score: prev[0].score } : null,
+        today: p?.today ?? 0,
+        total: p?.total ?? 0,
+      };
+    }),
+  );
+  c.header('Cache-Control', 'no-store');
+  return c.json({ day: today, games });
 });
