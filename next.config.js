@@ -50,6 +50,8 @@ const nextConfig = {
       { source: '/app/:slug', destination: '/apps/:slug', permanent: true },
       // The road status page became Ghumti (owner, 2026-12-07).
       { source: '/road-status', destination: '/ghumti', permanent: true },
+      // Ashylum was renamed Outwit (owner, 2026-12-15); old room links keep working.
+      { source: '/play/ashylum', destination: '/play/outwit', permanent: true },
     ];
   },
 };
