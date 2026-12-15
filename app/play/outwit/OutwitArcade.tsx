@@ -1838,6 +1838,10 @@ function FriendsRoom({
     try {
       localStorage.setItem(NAME_KEY, name);
       const r = await api<RoomAuth & { view: RoomView }>(path, { method: 'POST', body: { name, game } });
+      // An older Worker that doesn't know Wall Siege opens a Traitor's Table room instead.
+      if (path === '/rooms' && gameOfView(r.view) !== game) {
+        throw new Error(L(lang, 'Online rooms for this game are not switched on yet. Please try again later.', 'इस खेल के ऑनलाइन कमरे अभी चालू नहीं हैं।'));
+      }
       const a = { code: r.code, token: r.token, seat: r.seat };
       localStorage.setItem(ROOM_KEY, JSON.stringify(a));
       window.history.replaceState(null, '', `?room=${r.code}`);
