@@ -1,0 +1,73 @@
+# Deploys the Cloudflare Worker (cloudflare/) whenever a change to it lands
+# on main, so nobody has to run `wrangler deploy` by hand.
+#
+# One-time setup (repo Settings -> Secrets and variables -> Actions):
+#   CLOUDFLARE_API_TOKEN   a token from the "Edit Cloudflare Workers" template,
+#                          plus  Account -> D1 -> Edit  (for migrations)
+#   CLOUDFLARE_ACCOUNT_ID  shown on the Cloudflare dashboard's Workers page
+#
+# Database migrations are NOT run automatically (each file runs only once).
+# To run one: Actions -> "Deploy Worker" -> Run workflow, and type the file
+# name, e.g. 2026-12-15-ashylum-scores.sql. It runs first, then the deploy.
+
+name: Deploy Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cloudflare/**'
+      - '.github/workflows/deploy-worker.yml'
+  workflow_dispatch:
+    inputs:
+      migration:
+        description: 'Optional: a file in cloudflare/db/migrations to run on the live database first (e.g. 2026-12-15-ashylum-scores.sql)'
+        required: false
+        default: ''
+
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check secrets are set
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Run migration
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.migration != '' }}
+        env:
+          MIGRATION: ${{ inputs.migration }}
+        run: |
+          case "$MIGRATION" in
+            */*|*..*|*[!A-Za-z0-9._-]*) echo "::error::Give just the file name, e.g. 2026-12-15-ashylum-scores.sql"; exit 1 ;;
+          esac
+          test -f "db/migrations/$MIGRATION" || { echo "::error::db/migrations/$MIGRATION not found"; exit 1; }
+          npx wrangler d1 execute khabar-d1 --remote --file="db/migrations/$MIGRATION"
+
+      - name: Deploy
+        run: npx wrangler deploy
