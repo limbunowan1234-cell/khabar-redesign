@@ -186,11 +186,14 @@ ashylum.get('/rooms/:code', async (c) => {
 
 /* ─────────────── Leaderboard: games played and today's top 10 ─────────────── */
 
-const GAMES = ['cipher', 'auction', 'traitor'] as const;
+const GAMES = ['cipher', 'knight', 'auction', 'walls', 'traitor'] as const;
 type GameId = (typeof GAMES)[number];
 const TIERS = ['leader', 'survived', 'ashylum', 'out'];
 // Highest score each game can really produce; anything outside is rejected.
-const SCORE_RANGE: Record<GameId, [number, number]> = { cipher: [0, 1300], auction: [-16, 52], traitor: [-20, 50] };
+// knight: 10 per square + 200 and the seconds left for a full 8x8 tour (8 min clock).
+const SCORE_RANGE: Record<GameId, [number, number]> = {
+  cipher: [0, 1300], knight: [0, 64 * 10 + 200 + 480], auction: [-16, 52], walls: [0, 49], traitor: [-20, 50],
+};
 const MAX_SCORES_PER_DAY = 150;
 const BOARD_SIZE = 10;
 
