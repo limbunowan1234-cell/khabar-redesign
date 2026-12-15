@@ -60,7 +60,7 @@ async function takeLimit(env: Bindings, ip: string | null, kind = '', max = MAX_
     env.DB.prepare("DELETE FROM ashylum_limits WHERE day < date('now', '-3 days')"),
     env.DB.prepare("DELETE FROM ashylum_rooms WHERE updated_at < datetime('now', '-2 days')"),
   ]);
-  if (kind === '') await sweepTalk(env);
+  if (kind === '') await sweepTalk(env).catch(() => {});
   return true;
 }
 
@@ -198,9 +198,14 @@ ashylum.get('/rooms/:code', async (c) => {
   // and voice-call signals addressed to them. Older clients don't send
   // `talk` and get the plain response.
   if (seat !== null && c.req.query('talk') === '1') {
-    Object.assign(out, await talkFor(c.env, code, seat, {
-      chat: c.req.query('chat'), sig: c.req.query('sig'), voice: c.req.query('voice') === '1',
-    }));
+    // A talk failure (e.g. the talk tables not migrated yet) must never break the game itself.
+    try {
+      Object.assign(out, await talkFor(c.env, code, seat, {
+        chat: c.req.query('chat'), sig: c.req.query('sig'), voice: c.req.query('voice') === '1',
+      }));
+    } catch (e) {
+      console.error('room talk', e);
+    }
   }
   return c.json(out);
 });
