@@ -617,3 +617,41 @@
 .boardBlue { box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(46, 155, 255, 0.55); }
 .boardRed { box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(229, 56, 59, 0.55); }
 .whBreach { background: #ff6b6e; color: #fff; }
+
+/* ═════════════ Room talk: chat + voice ═════════════ */
+.talk {
+  display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding: 14px; border-radius: 18px;
+  background: linear-gradient(180deg, rgba(46, 155, 255, 0.07), rgba(255, 255, 255, 0.02)); border: 1px solid rgba(46, 155, 255, 0.22);
+}
+.voiceBar { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.voiceJoin {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid rgba(46, 155, 255, 0.5); background: rgba(46, 155, 255, 0.14); color: var(--as-text); font-weight: 800; font-size: 15px;
+}
+.voiceJoin small { font-weight: 600; font-size: 12px; color: #8fd0ff; }
+.voiceBtn { padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(46, 155, 255, 0.5); background: rgba(46, 155, 255, 0.18); color: var(--as-text); font-weight: 800; font-size: 13px; white-space: nowrap; }
+.voiceMuted { background: rgba(229, 56, 59, 0.18); border-color: rgba(229, 56, 59, 0.6); }
+.voicePeople { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.voicePeople::-webkit-scrollbar { display: none; }
+.voiceMe, .voicePeer, .voiceWait { flex: none; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: rgba(255, 255, 255, 0.06); }
+.voiceWait { color: var(--as-muted); font-weight: 600; background: none; }
+.voicePeer::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; background: var(--as-gold); }
+.vp_connected::before { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+.vp_connecting::before { animation: vpBlink 1s infinite; }
+.vp_failed::before { background: var(--as-red); }
+@keyframes vpBlink { 50% { opacity: 0.25; } }
+.voiceLeave { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 1px solid var(--as-line); background: rgba(255, 255, 255, 0.05); color: var(--as-text); font-size: 14px; }
+.talkNote { margin: 0; font-size: 12px; line-height: 1.45; color: #ffb3b4; text-align: center; }
+.chatList { display: flex; flex-direction: column; gap: 6px; max-height: 190px; min-height: 64px; overflow-y: auto; padding: 4px 2px; overscroll-behavior: contain; }
+.chatEmpty { margin: auto 0; text-align: center; font-size: 13px; color: var(--as-muted); }
+.chatLine { align-self: flex-start; max-width: 88%; margin: 0; padding: 7px 11px; border-radius: 14px 14px 14px 4px; background: rgba(255, 255, 255, 0.06); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.chatMine { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: rgba(212, 175, 55, 0.16); }
+.chatWho { display: block; padding: 0; border: 0; background: none; color: #8fd0ff; font: inherit; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-align: left; }
+.chatMine .chatWho { color: var(--as-gold-light); }
+.root .chatWho:disabled { opacity: 1; }
+.chatQuick { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.chatQuick::-webkit-scrollbar { display: none; }
+.chatChip { flex: none; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--as-line); background: rgba(255, 255, 255, 0.05); color: var(--as-text); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.chatChip:active { transform: scale(0.96); }
+.chatForm { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.chatForm .btnGhost { padding: 0 16px; }

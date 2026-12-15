@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode 
 import Link from 'next/link';
 import styles from './outwit.module.css';
 import { bebas } from '@/lib/ashylumFont';
+import { RoomTalk, useRoomTalk, type TalkReply } from './RoomTalk';
 import {
   BOTS, CUT_AFTER, MOVE_TIMEOUT_MS, PAY, ROUNDS, opponentOf, resolveRound, soloTable, standings, submitMove, tierOf, viewFor,
   type Move, type TableState, type TableView,
@@ -1791,6 +1792,8 @@ function FriendsRoom({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const talk = useRoomTalk(auth, API);
+  const { query: talkQuery, absorb: absorbTalk } = talk;
 
   // Rejoin a room this browser already has a seat in.
   useEffect(() => {
@@ -1817,8 +1820,10 @@ function FriendsRoom({
     let stop = false;
     const tick = async () => {
       try {
-        const r = await api<{ seat: number | null; view: RoomView }>(`/rooms/${auth.code}?token=${auth.token}`);
-        if (!stop) setView(r.view);
+        const r = await api<{ seat: number | null; view: RoomView } & TalkReply>(`/rooms/${auth.code}?token=${auth.token}${talkQuery()}`);
+        if (stop) return;
+        setView(r.view);
+        absorbTalk(r);
       } catch (e) {
         if (!stop && (e as Error).message === 'Room not found') {
           localStorage.removeItem(ROOM_KEY);
@@ -1830,7 +1835,7 @@ function FriendsRoom({
     tick();
     const id = window.setInterval(() => document.visibilityState === 'visible' && tick(), 2000);
     return () => { stop = true; clearInterval(id); };
-  }, [auth, lang]);
+  }, [auth, lang, talkQuery, absorbTalk]);
 
   const enter = async (path: string) => {
     setBusy(true);
@@ -2002,6 +2007,7 @@ function FriendsRoom({
           <p className={styles.note}>{L(lang, 'Waiting for the host to start…', 'होस्ट के शुरू करने का इंतज़ार…')}</p>
         )}
         {err}
+        <RoomTalk talk={talk} seats={view.seats} me={auth.seat} lang={lang} game={gameOfView(view)} lobby />
         <button className={styles.backBtn} onClick={leave}>{L(lang, 'Leave room', 'कमरा छोड़ें')}</button>
       </div>
     );
@@ -2018,8 +2024,9 @@ function FriendsRoom({
         <TableBoard view={view} me={auth.seat} lang={lang} busy={busy} onMove={(m) => m && post('move', { move: m, round: view.round })} />
       )}
       {err}
+      <RoomTalk talk={talk} seats={view.seats} me={auth.seat} lang={lang} game={gameOfView(view)} lobby={false} />
       {view.phase === 'done' && roomRank !== undefined && (
-        <BoardEntry lang={lang} game={isAuctionView(view) ? 'auction' : 'traitor'} posted={roomRank} onNamed={(rank) => setRoomRank((r) => (r ? { ...r, rank, named: true } : r))} />
+        <BoardEntry lang={lang} game={gameOfView(view)} posted={roomRank} onNamed={(rank) => setRoomRank((r) => (r ? { ...r, rank, named: true } : r))} />
       )}
       {view.phase === 'done' && (
         <div className={styles.resultActions}>
