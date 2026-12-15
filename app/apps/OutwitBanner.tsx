@@ -15,7 +15,9 @@ export default function OutwitBanner() {
         <span className={styles.tag}>Outthink. Outplay. Outlast.</span>
         <span className={styles.chips} aria-hidden="true">
           <span>🔐 Cipher Lock</span>
+          <span>♞ Knight’s Tour</span>
           <span>🩸 Blood Auction</span>
+          <span>🧱 Wall Siege</span>
           <span>🗡️ Traitor’s Table</span>
         </span>
       </div>

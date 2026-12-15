@@ -12,8 +12,12 @@ import {
   AUCTION_BOTS, AUCTION_SEATS, BID_TIMEOUT_MS, auctionStandings, auctionTier, auctionView, resolveLot, soloAuction, submitBid,
   type AuctionState, type AuctionView, type Lot,
 } from '@/lib/bloodAuction';
+import {
+  N as WN, TURN_LIMIT as WALL_TURNS, apply as applyWall, blocked as blockedW, botAction, estimate, legalActions, newWallGame,
+  pass as passWall, reach, territory, wallOptions, type Dir as WDir, type WallState,
+} from '@/lib/wallSiege';
 
-type GameId = 'cipher' | 'auction' | 'traitor';
+type GameId = 'cipher' | 'knight' | 'auction' | 'walls' | 'traitor';
 type Lang = 'en' | 'hi';
 type Tier = 'leader' | 'survived' | 'ashylum' | 'out';
 interface Result { game: GameId; score: number; tier: Tier; detail: string; isBest: boolean; posted?: Posted | null }
@@ -37,7 +41,7 @@ const L = (lang: Lang, en: string, hi: string) => (lang === 'en' ? en : hi);
 const T = {
   en: {
     tagline: 'Outthink. Outplay. Outlast.',
-    sub: 'Three hard trials. Free, no login, no votes — only results. Most players are eliminated on their first try.',
+    sub: 'Five hard trials. Free, no login, no votes — only results. Most players are eliminated on their first try.',
     choose: 'Choose your trial',
     best: 'Best',
     play: 'Enter',
@@ -52,7 +56,7 @@ const T = {
   },
   hi: {
     tagline: 'सोचो तेज़। खेलो बेहतर। टिके रहो।',
-    sub: 'तीन कठिन परीक्षाएँ। मुफ़्त, न लॉगिन, न वोट — सिर्फ़ नतीजे। ज़्यादातर खिलाड़ी पहली बार में बाहर हो जाते हैं।',
+    sub: 'पाँच कठिन परीक्षाएँ। मुफ़्त, न लॉगिन, न वोट — सिर्फ़ नतीजे। ज़्यादातर खिलाड़ी पहली बार में बाहर हो जाते हैं।',
     choose: 'अपनी परीक्षा चुनें',
     best: 'सर्वश्रेष्ठ',
     play: 'प्रवेश',
@@ -97,6 +101,30 @@ const GAMES: {
     },
   },
   {
+    id: 'knight',
+    icon: '♞',
+    name: "Knight's Tour",
+    unit: 'pts',
+    skill: { en: 'Logic · Planning', hi: 'तर्क · योजना' },
+    blurb: { en: 'Jump the knight to every square exactly once — 6×6, 7×7 or 8×8. One wrong jump and you are trapped.', hi: 'घोड़े को हर खाने पर सिर्फ़ एक बार ले जाएँ — 6×6, 7×7 या 8×8।' },
+    rules: {
+      en: [
+        'Choose a board: 6×6, 7×7 or 8×8. Tap any square to place your knight.',
+        'The knight moves in an L: two squares one way, one square to the side. Glowing dots show where it can jump.',
+        'It can never land on a square it has already visited. Visit every square to finish the tour.',
+        'If no jump is left, you are trapped. You have 3 undos and a clock (3, 5 or 8 minutes).',
+        '10 points per square, +200 and your time left for a full tour. Full tour = Day Leader · 80% = Survived · 55% = the Pit.',
+      ],
+      hi: [
+        'बोर्ड चुनें: 6×6, 7×7 या 8×8। घोड़ा रखने के लिए कोई खाना दबाएँ।',
+        'घोड़ा L आकार में चलता है: दो खाने एक ओर, एक खाना बगल में।',
+        'देखे हुए खाने पर दोबारा नहीं जा सकते। सब खाने देखें।',
+        'चाल न बचे तो आप फँस गए। 3 बार वापस ले सकते हैं, और घड़ी चल रही है।',
+        'हर खाना 10 अंक, पूरा दौरा +200। पूरा = नेता · 80% = बच गए · 55% = गड्ढा।',
+      ],
+    },
+  },
+  {
     id: 'auction',
     icon: '🩸',
     name: 'Blood Auction',
@@ -118,6 +146,31 @@ const GAMES: {
         'सबसे ऊँची बोली बराबर हो तो कोई नहीं जीतता — फिर भी सब भुगतान करते हैं।',
         '☠ शापित लॉट (−8): सब भुगतान करते हैं, सबसे कम बोली वाले को शाप मिलता है।',
         'पहला = नेता, दूसरा = बच गए, तीसरा = गड्ढा।',
+      ],
+    },
+  },
+  {
+    id: 'walls',
+    icon: '🧱',
+    name: 'Wall Siege',
+    dark: false,
+    unit: 'sq',
+    skill: { en: 'Strategy · Territory', hi: 'रणनीति · क्षेत्र' },
+    blurb: { en: 'Move, then build a wall. Box the bot out and claim the biggest land. One Breach hammer per game.', hi: 'चलें, फिर दीवार बनाएँ। बॉट को घेरें और सबसे बड़ी ज़मीन लें।' },
+    rules: {
+      en: [
+        'A 7×7 field. You have two ◆ pieces, the bot has two ●.',
+        'Your turn: move one piece up to 2 steps (it can turn, but not pass walls or pieces), then build a wall on one side of the square it stopped on.',
+        'Once per game you can Breach: knock down a wall next to that square instead of building one.',
+        'When no walled area holds pieces of both sides, the siege is sealed. Every area with only your pieces is your land.',
+        'Most land wins. Win by 8+ = Day Leader · win or draw = Survived · lose by up to 6 = the Pit.',
+      ],
+      hi: [
+        '7×7 मैदान। आपके दो ◆ मोहरे, बॉट के दो ●।',
+        'आपकी चाल: एक मोहरा 2 कदम तक चलाएँ, फिर उस खाने की एक तरफ़ दीवार बनाएँ।',
+        'खेल में एक बार दीवार तोड़ सकते हैं।',
+        'जब कोई घिरा इलाका दोनों के मोहरे न रखे, खेल खत्म। आपके मोहरों वाला इलाका आपकी ज़मीन।',
+        'ज़्यादा ज़मीन जीतती है। 8+ से जीत = नेता · जीत/बराबरी = बच गए · 6 तक हार = गड्ढा।',
       ],
     },
   },
@@ -156,7 +209,7 @@ export default function OutwitArcade() {
   const [view, setView] = useState<'menu' | 'friends' | GameId>('menu');
   const [roomCode, setRoomCode] = useState('');
   const [friendsGame, setFriendsGame] = useState<FriendsGame>('traitor');
-  const [best, setBest] = useState<Record<GameId, number>>({ cipher: 0, auction: 0, traitor: 0 });
+  const [best, setBest] = useState<Record<GameId, number>>({ cipher: 0, knight: 0, auction: 0, walls: 0, traitor: 0 });
   const [result, setResult] = useState<Result | null>(null);
   const [round, setRound] = useState(0); // remount key so "Play again" starts fresh
   const [showRules, setShowRules] = useState(true);
@@ -335,6 +388,10 @@ export default function OutwitArcade() {
                   </button>
                 )}
               </div>
+            ) : view === 'knight' ? (
+              <KnightsTour key={round} lang={lang} onEnd={end('knight')} />
+            ) : view === 'walls' ? (
+              <WallSiege key={round} lang={lang} onEnd={end('walls')} />
             ) : view === 'cipher' ? (
               <CipherLock key={round} lang={lang} onEnd={end('cipher')} />
             ) : view === 'auction' ? (
@@ -1191,6 +1248,307 @@ function TableBoard({
   );
 }
 
+/* ─────────────────────────── Knight's Tour (logic) ─────────────────────────── */
+
+const KNIGHT_SIZES = [
+  { n: 6, time: 180 },
+  { n: 7, time: 300 },
+  { n: 8, time: 480 },
+];
+const KNIGHT_UNDOS = 3;
+const JUMPS = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
+const knightMoves = (n: number, path: number[], from: number) => {
+  const r = Math.floor(from / n);
+  const c = from % n;
+  return JUMPS.map(([dr, dc]) => [r + dr, c + dc]).filter(([y, x]) => y >= 0 && x >= 0 && y < n && x < n).map(([y, x]) => y * n + x).filter((k) => !path.includes(k));
+};
+
+function KnightsTour({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
+  const [size, setSize] = useState<number | null>(null);
+  const [path, setPath] = useState<number[]>([]);
+  const [undos, setUndos] = useState(KNIGHT_UNDOS);
+  const [time, setTime] = useState(0);
+  const [ended, setEnded] = useState(false);
+  const cfg = KNIGHT_SIZES.find((k) => k.n === size);
+  const n = size ?? 6;
+  const total = n * n;
+  const cur = path.length ? path[path.length - 1] : null;
+  const moves = cur === null ? [] : knightMoves(n, path, cur);
+  const full = path.length === total;
+  const timeUp = !!cfg && path.length > 0 && time === 0;
+  const stuck = cur !== null && !moves.length && !full;
+  const done = ended || full || timeUp || (stuck && undos === 0);
+  const started = path.length > 0;
+
+  useEffect(() => {
+    if (!cfg || !started || done) return;
+    const id = window.setInterval(() => setTime((t) => Math.max(0, t - 1)), 1000);
+    return () => clearInterval(id);
+  }, [cfg, started, done]);
+
+  useCallout(
+    full ? 'knight-full' : stuck ? 'knight-dead#' + path.length : timeUp ? 'cipher-fail' : path.length === 1 ? 'knight-start' : null,
+  );
+
+  const pick = (n: number) => {
+    setSize(n);
+    setTime(KNIGHT_SIZES.find((k) => k.n === n)!.time);
+  };
+  const tap = (k: number) => {
+    if (done) return;
+    if (cur === null || moves.includes(k)) {
+      buzz(12);
+      setPath([...path, k]);
+    }
+  };
+  const undo = () => {
+    if (undos <= 0 || path.length < 2) return;
+    setUndos(undos - 1);
+    setPath(path.slice(0, -1));
+  };
+  const score = path.length * 10 + (full ? 200 + time : 0);
+  const finish = () => {
+    const share = path.length / total;
+    const tier: Tier = full ? 'leader' : share >= 0.8 ? 'survived' : share >= 0.55 ? 'ashylum' : 'out';
+    onEnd(score, tier, full
+      ? `A perfect ${n}×${n} tour with ${fmt(time)} to spare.`
+      : `Your knight visited ${path.length} of ${total} squares on the ${n}×${n} board.`);
+  };
+
+  if (!cfg) {
+    return (
+      <div className={`${styles.game} ${styles.gameKnight}`}>
+        <h3 className={styles.ledgerTitle}>{L(lang, 'Choose your board', 'बोर्ड चुनें')}</h3>
+        <div className={styles.sizePick}>
+          {KNIGHT_SIZES.map((k) => (
+            <button key={k.n} className={styles.sizeBtn} onClick={() => pick(k.n)}>
+              <span className={styles.sizeGrid} style={{ gridTemplateColumns: `repeat(${k.n}, 1fr)` }} aria-hidden="true">
+                {Array.from({ length: k.n * k.n }, (_, i) => <i key={i} className={(Math.floor(i / k.n) + (i % k.n)) % 2 ? styles.sqDark : ''} />)}
+              </span>
+              <b>{k.n}×{k.n}</b>
+              <small>{k.n * k.n} {L(lang, 'squares', 'खाने')} · {fmt(k.time)}</small>
+              <small>{['', '', '', '', '', '', L(lang, 'Hard', 'कठिन'), L(lang, 'Harder', 'और कठिन'), L(lang, 'Grandmaster', 'ग्रैंडमास्टर')][k.n]}</small>
+            </button>
+          ))}
+        </div>
+        <p className={styles.note}>{L(lang, 'Bigger boards take longer but score more.', 'बड़े बोर्ड में समय ज़्यादा, अंक भी ज़्यादा।')}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`${styles.game} ${styles.gameKnight}`}>
+      <div className={styles.purse}>
+        <div><span className={styles.statLabel}>{L(lang, 'Visited', 'देखे')}</span><b>{path.length}/{total}</b></div>
+        <div className={`${styles.purseMid} ${time <= 20 && path.length && !done ? styles.hudAlarm : ''}`}>⏱ {fmt(time)}</div>
+        <div className={styles.purseR}><span className={styles.statLabel}>{L(lang, 'Undos', 'वापस')}</span><b>{undos}</b></div>
+      </div>
+      <div className={styles.progress} aria-hidden="true"><i style={{ width: `${(path.length / total) * 100}%` }} /></div>
+
+      <div className={styles.chess} style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
+        {Array.from({ length: total }, (_, k) => {
+          const step = path.indexOf(k);
+          const isCur = k === cur;
+          const can = !done && (cur === null || moves.includes(k));
+          const dark = (Math.floor(k / n) + (k % n)) % 2 === 1;
+          return (
+            <button
+              key={k}
+              className={`${styles.sq} ${dark ? styles.sqDark : ''} ${step >= 0 ? styles.sqVisited : ''} ${isCur ? styles.sqCur : ''} ${can ? styles.sqCan : ''}`}
+              onClick={() => tap(k)}
+              disabled={!can}
+              aria-label={`Row ${Math.floor(k / n) + 1}, column ${(k % n) + 1}${step >= 0 ? `, step ${step + 1}` : ''}`}
+            >
+              {isCur ? <span className={styles.knightPiece}>♞</span> : step >= 0 ? step + 1 : can && cur !== null ? <i className={styles.sqDot} /> : ''}
+            </button>
+          );
+        })}
+      </div>
+
+      {cur === null && <p className={styles.note}>{L(lang, 'Tap any square to place your knight.', 'घोड़ा रखने के लिए कोई खाना चुनें।')}</p>}
+      {!done && stuck && (
+        <>
+          <p className={`${styles.outcome} ${styles.outcomeBad}`}>{L(lang, 'Trapped — no squares left to jump to.', 'फँस गए — कोई चाल नहीं।')}</p>
+          <div className={styles.keyRow} style={{ gridTemplateColumns: '1fr 1fr' }}>
+            <button className={styles.btnGold} onClick={undo}>↶ {L(lang, `Undo (${undos})`, `वापस (${undos})`)}</button>
+            <button className={styles.btnGhost} onClick={() => setEnded(true)}>{L(lang, 'Stop here', 'यहीं रुकें')}</button>
+          </div>
+        </>
+      )}
+      {!done && !stuck && path.length > 1 && (
+        <div className={styles.keyRow} style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <button className={styles.btnGhost} onClick={undo} disabled={undos === 0}>↶ {L(lang, `Undo (${undos})`, `वापस (${undos})`)}</button>
+          <button className={styles.btnGhost} onClick={() => setEnded(true)}>{L(lang, 'Stop here', 'यहीं रुकें')}</button>
+        </div>
+      )}
+      {done && (
+        <>
+          <p className={`${styles.outcome} ${full ? '' : styles.outcomeBad}`}>
+            {full ? L(lang, `♞ Perfect tour · ${score} pts`, `♞ पूरा दौरा · ${score} अंक`) : timeUp ? L(lang, '⏱ Time is up', '⏱ समय समाप्त') : L(lang, `♞ ${path.length} squares · ${score} pts`, `♞ ${path.length} खाने · ${score} अंक`)}
+          </p>
+          <button className={full ? styles.btnGold : styles.btnRed} onClick={finish}>{L(lang, 'See your verdict', 'अपना फ़ैसला देखें')}</button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ─────────────────────────── Wall Siege (strategy) ─────────────────────────── */
+// Rules and the bot live in lib/wallSiege.ts.
+
+const ARROW: Record<WDir, string> = { up: '↑', down: '↓', left: '←', right: '→' };
+
+function WallSiege({ lang, onEnd }: { lang: Lang; onEnd: EndFn }) {
+  const [s, setS] = useState<WallState>(() => newWallGame());
+  const [sel, setSel] = useState<number | null>(null);
+  const [dest, setDest] = useState<[number, number] | null>(null);
+  const [breachMode, setBreachMode] = useState(false);
+  const [thinking, setThinking] = useState(false);
+
+  // The bot answers after a short pause, so you can see its move land.
+  useEffect(() => {
+    if (s.over || s.turn !== 1) return;
+    const id = window.setTimeout(() => {
+      const a = botAction(s, rand);
+      setS(a ? applyWall(s, a) : passWall(s));
+      setThinking(false);
+    }, 700);
+    const t = window.setTimeout(() => setThinking(true), 0);
+    return () => { clearTimeout(id); clearTimeout(t); };
+  }, [s]);
+
+  // You can be boxed in with no wall left to build: your turn passes.
+  const myActions = s.turn === 0 && !s.over ? legalActions(s) : null;
+  useEffect(() => {
+    if (myActions && myActions.length === 0 && !(s.breach[0] && s.pieces.some((p, i) => p.side === 0 && reach(s, i).some(([r, c]) => wallOptions(s, r, c, true).length)))) {
+      const id = window.setTimeout(() => setS(passWall(s)), 600);
+      return () => clearTimeout(id);
+    }
+  }, [myActions, s]);
+
+  const terr = territory(s);
+  const est = estimate(s);
+  useCallout(s.over ? 'walls-sealed' : !s.breach[0] ? 'walls-breach' : s.turns[0] === 0 && s.turn === 0 ? 'walls-start' : null);
+
+  const reachable = sel !== null && !dest ? reach(s, sel) : [];
+  const tapCell = (r: number, c: number) => {
+    if (s.over || s.turn !== 0) return;
+    const pi = s.pieces.findIndex((p) => p.r === r && p.c === c);
+    if (!dest && pi >= 0 && s.pieces[pi].side === 0) {
+      setSel(pi === sel ? null : pi);
+      return;
+    }
+    if (sel !== null && !dest && reachable.some(([y, x]) => y === r && x === c)) {
+      setDest([r, c]);
+      buzz(10);
+    }
+  };
+  const build = (dir: WDir) => {
+    if (sel === null || !dest) return;
+    buzz(breachMode ? [40, 20, 40] : 20);
+    setS(applyWall(s, { piece: sel, r: dest[0], c: dest[1], dir, breach: breachMode }));
+    setSel(null);
+    setDest(null);
+    setBreachMode(false);
+  };
+  const cancel = () => { setDest(null); setBreachMode(false); };
+  const options = dest ? wallOptions(s, dest[0], dest[1], breachMode) : [];
+
+  const finish = () => {
+    const [me, bot] = terr.land;
+    const margin = me - bot;
+    const tier: Tier = margin >= 8 ? 'leader' : margin >= 0 ? 'survived' : margin >= -6 ? 'ashylum' : 'out';
+    onEnd(me, tier, margin > 0 ? `You walled off ${me} squares to the bot's ${bot}.` : margin === 0 ? `A draw: ${me} squares each.` : `The bot took ${bot} squares to your ${me}.`);
+  };
+
+  const piecesAt = new Map(s.pieces.map((p, i) => [p.r * WN + p.c, i]));
+  return (
+    <div className={`${styles.game} ${styles.gameWalls}`}>
+      <div className={styles.purse}>
+        <div><span className={styles.statLabel}>{L(lang, 'Your land', 'आपकी ज़मीन')}</span><b className={styles.blueTxt}>{s.over ? terr.land[0] : `~${est.mine}`}</b></div>
+        <div className={styles.purseMid}>
+          {s.over ? L(lang, 'Sealed', 'बंद') : s.turn === 0 ? L(lang, 'Your move', 'आपकी चाल') : thinking ? L(lang, 'Bot thinking…', 'बॉट सोच रहा…') : '…'}
+          <small className={styles.turnNo}>{L(lang, 'Turn', 'चाल')} {Math.min(s.turns[0] + 1, WALL_TURNS)}/{WALL_TURNS}</small>
+        </div>
+        <div className={styles.purseR}><span className={styles.statLabel}>{L(lang, 'Bot land', 'बॉट ज़मीन')}</span><b className={styles.redTxt}>{s.over ? terr.land[1] : `~${est.theirs}`}</b></div>
+      </div>
+
+      <div className={styles.wallBoard}>
+        {Array.from({ length: WN * WN }, (_, k) => {
+          const r = Math.floor(k / WN);
+          const c = k % WN;
+          const pi = piecesAt.get(k);
+          const p = pi !== undefined ? s.pieces[pi] : null;
+          const owner = s.over ? terr.owner[k] : est.near[k];
+          const can = reachable.some(([y, x]) => y === r && x === c);
+          const isDest = dest && dest[0] === r && dest[1] === c;
+          const lw = s.lastWall && s.lastWall.r === r && s.lastWall.c === c ? s.lastWall.dir : null;
+          const cls = [
+            styles.wcell,
+            owner === 0 ? styles.ownMe : owner === 1 ? styles.ownBot : '',
+            terr.owner[k] !== null ? styles.settled : '',
+            blockedW(s, r, c, 'right') && c < WN - 1 ? styles.wRight : '',
+            blockedW(s, r, c, 'down') && r < WN - 1 ? styles.wDown : '',
+            lw === 'right' || lw === 'down' ? styles.wNew : '',
+            can ? styles.wCan : '',
+            isDest ? styles.wDest : '',
+          ].join(' ');
+          return (
+            <button key={k} className={cls} onClick={() => tapCell(r, c)} aria-label={`Row ${r + 1}, column ${c + 1}`}>
+              {lw === 'up' && r > 0 && <i className={styles.wNewUp} />}
+              {lw === 'left' && c > 0 && <i className={styles.wNewLeft} />}
+              {p && (
+                <span className={`${styles.wPiece} ${p.side === 0 ? styles.wPieceMe : styles.wPieceBot} ${pi === sel ? styles.wPieceSel : ''}`}>
+                  {p.side === 0 ? '◆' : '●'}
+                </span>
+              )}
+              {isDest && options.map((d) => (
+                <span key={d} className={`${styles.wallHandle} ${styles['wh_' + d]}`} onClick={(e) => { e.stopPropagation(); build(d); }} role="button" aria-label={`${breachMode ? 'Knock down' : 'Build'} wall ${d}`}>
+                  {ARROW[d]}
+                </span>
+              ))}
+            </button>
+          );
+        })}
+      </div>
+
+      {s.over ? (
+        <>
+          <p className={`${styles.outcome} ${terr.land[0] < terr.land[1] ? styles.outcomeBad : ''}`}>
+            {terr.land[0] > terr.land[1] ? L(lang, `You win the siege · ${terr.land[0]}–${terr.land[1]}`, `आप जीते · ${terr.land[0]}–${terr.land[1]}`) : terr.land[0] === terr.land[1] ? L(lang, `Draw · ${terr.land[0]}–${terr.land[1]}`, `बराबरी · ${terr.land[0]}–${terr.land[1]}`) : L(lang, `The bot wins · ${terr.land[0]}–${terr.land[1]}`, `बॉट जीता · ${terr.land[0]}–${terr.land[1]}`)}
+          </p>
+          <button className={styles.btnGold} onClick={finish}>{L(lang, 'See your verdict', 'अपना फ़ैसला देखें')}</button>
+        </>
+      ) : dest ? (
+        <>
+          <p className={styles.note}>
+            {options.length
+              ? breachMode ? L(lang, 'Tap a red arrow to knock that wall down.', 'दीवार गिराने के लिए तीर दबाएँ।') : L(lang, 'Tap an arrow to build a wall on that side.', 'उस तरफ़ दीवार बनाने के लिए तीर दबाएँ।')
+              : breachMode ? L(lang, 'No wall here to knock down.', 'यहाँ गिराने को दीवार नहीं।') : L(lang, 'No side left to wall here — pick another square.', 'यहाँ दीवार की जगह नहीं।')}
+          </p>
+          <div className={styles.keyRow} style={{ gridTemplateColumns: s.breach[0] ? '1fr 1fr' : '1fr' }}>
+            <button className={styles.btnGhost} onClick={cancel}>← {L(lang, 'Back', 'वापस')}</button>
+            {s.breach[0] && (
+              <button className={`${styles.btnGhost} ${breachMode ? styles.modeOn : ''}`} onClick={() => setBreachMode(!breachMode)} aria-pressed={breachMode}>
+                🔨 {L(lang, 'Breach (1×)', 'तोड़ें (1×)')}
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <p className={styles.note}>
+          {s.turn !== 0 ? L(lang, 'The bot is moving…', 'बॉट चल रहा है…') : sel === null ? L(lang, 'Tap one of your ◆ pieces.', 'अपना ◆ मोहरा चुनें।') : L(lang, 'Tap a glowing square to move there (or the piece itself to stay).', 'चमकते खाने पर जाएँ (या वहीं रहें)।')}
+        </p>
+      )}
+      <p className={styles.legend}>
+        <span><i className={styles.legMe} /> {L(lang, 'you', 'आप')}</span>
+        <span><i className={styles.legBot} /> {L(lang, 'bot', 'बॉट')}</span>
+        <span>{L(lang, 'Solid colour = sealed land', 'गाढ़ा रंग = पक्की ज़मीन')}</span>
+      </p>
+    </div>
+  );
+}
+
 /* ─────────────────────────── Leaderboard ─────────────────────────── */
 
 const PID_KEY = 'ashylum-pid';
@@ -1251,7 +1609,7 @@ function Leaderboard({ lang, initial = 'cipher' }: { lang: Lang; initial?: GameI
       <div className={styles.tabs} role="tablist">
         {GAMES.map((x) => (
           <button key={x.id} role="tab" aria-selected={tab === x.id} className={`${styles.tab} ${tab === x.id ? styles.tabOn : ''}`} onClick={() => setTab(x.id)}>
-            {x.icon} <span>{({ cipher: 'Cipher', auction: 'Auction', traitor: 'Traitor' } as Record<GameId, string>)[x.id]}</span>
+            {x.icon} <span>{({ cipher: 'Cipher', knight: 'Knight', auction: 'Auction', walls: 'Walls', traitor: 'Traitor' } as Record<GameId, string>)[x.id]}</span>
           </button>
         ))}
       </div>
