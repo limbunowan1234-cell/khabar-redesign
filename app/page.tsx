@@ -17,7 +17,8 @@ const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Khabar Darjeeling - The Digital Home of Darjeeling',
+  // absolute: skips the layout's "%s | Khabar Darjeeling" template so the brand isn't repeated.
+  title: { absolute: 'Darjeeling News Today: Kalimpong, Kurseong, Siliguri & Gorkha News | Khabar Darjeeling' },
   description: 'Latest news from Darjeeling, Kalimpong, Kurseong, Mirik, Siliguri and the Gorkha community - politics, sports, culture, tea gardens, tourism and more.',
   alternates: { canonical: SITE },
 };

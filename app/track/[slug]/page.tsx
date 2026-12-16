@@ -36,6 +36,9 @@ export default async function TrackerPage({ params }: PageProps<'/track/[slug]'>
   if (!t) notFound();
   const updates = t.updates || [];
   const articles = t.articles || [];
+  // The newest desk-written entry answers "is it still on / is there a strike tomorrow?"
+  // at the top of the page. Falls back to the newest entry of any kind.
+  const latest = updates.find((u) => u.origin === 'staff') || updates[0] || null;
 
   return (
     <div className={s.page}>
@@ -65,6 +68,12 @@ export default async function TrackerPage({ params }: PageProps<'/track/[slug]'>
               {dayText(t) && <span>{dayText(t)} (latest report)</span>}
               <span>{updates.length} update{updates.length === 1 ? '' : 's'}</span>
             </p>
+            {latest && (
+              <p className={s.latest}>
+                <b>Latest · {fmtDay(latest.happenedOn)}</b>
+                {latest.articleSlug ? <Link href={'/article/' + latest.articleSlug}>{latest.headline}</Link> : <span>{latest.headline}</span>}
+              </p>
+            )}
           </div>
         </div>
       </section>
