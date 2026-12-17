@@ -10,7 +10,7 @@ export type EventKind = 'goal' | 'penalty' | 'own_goal' | 'yellow' | 'red';
 
 export type Tournament = {
   id: string; slug: string; name: string; sport: string; teamSize: number; venue: string | null;
-  description: string | null; logo: string | null; banner: string | null; status: TournamentStatus; startsOn: string | null; endsOn: string | null; updatedAt: string;
+  description: string | null; logo: string | null; banner: string | null; articleUrl: string | null; status: TournamentStatus; startsOn: string | null; endsOn: string | null; updatedAt: string;
   teamCount?: number; matchCount?: number;
 };
 export type Team = { id: string; name: string; shortName: string | null; area: string | null; color: string | null; logo: string | null };

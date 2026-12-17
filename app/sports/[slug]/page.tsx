@@ -89,6 +89,7 @@ export default async function TournamentPage({ params }: PageProps<'/sports/[slu
           {t.logo && <img src={imgUrl(t.logo)} alt={t.name + ' logo'} className={s.tLogo} />}
           <h1 className={s.h1}>{t.name}</h1>
           {t.description && <p className={s.lede}>{t.description}</p>}
+          {t.articleUrl && <p style={{ margin: '14px 0 0' }}><Link className={`${s.btn} ${s.btnNeon}`} href={t.articleUrl}>Read the full preview →</Link></p>}
           {champion && (
             <div className={s.potm} style={{ maxWidth: 520 }}>
               <Crest team={champion} large />

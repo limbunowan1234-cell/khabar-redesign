@@ -52,7 +52,7 @@ function slugify(s: string): string {
 
 const tJson = (r: any) => ({
   id: r.id, slug: r.slug, name: r.name, sport: r.sport, teamSize: r.team_size, venue: r.venue,
-  description: r.description, logo: r.logo || null, banner: r.banner || null, status: r.status, startsOn: r.starts_on, endsOn: r.ends_on, updatedAt: r.updated_at,
+  description: r.description, logo: r.logo || null, banner: r.banner || null, articleUrl: r.article_url || null, status: r.status, startsOn: r.starts_on, endsOn: r.ends_on, updatedAt: r.updated_at,
 });
 const teamJson = (r: any) => ({ id: r.id, name: r.name, shortName: r.short_name, area: r.area, color: r.color, logo: r.logo || null });
 const playerJson = (r: any) => ({ id: r.id, teamId: r.team_id, name: r.name, number: r.number, position: r.position, photo: r.photo || null });
@@ -136,6 +136,13 @@ function parseTournament(body: any, creating: boolean): { v: Record<string, unkn
   if ('status' in body) { if (!T_STATUSES.includes(body.status)) return { v, error: 'Bad status.' }; v.status = body.status; }
   if ('logo' in body) { const e = parseImage(v, 'logo', body.logo); if (e) return { v, error: e }; }
   if ('banner' in body) { const e = parseImage(v, 'banner', body.banner); if (e) return { v, error: e }; }
+  if ('articleUrl' in body) {
+    const u = body.articleUrl === null ? '' : str(body.articleUrl, 500);
+    if (!u) v.article_url = null;
+    // A page on this site ("/article/...") or a full web link; nothing else.
+    else if ((u.startsWith('/') && !u.startsWith('//')) || /^https?:\/\//i.test(u)) v.article_url = u;
+    else return { v, error: 'Article link must start with /article/ or https://' };
+  }
   for (const [k, col] of [['startsOn', 'starts_on'], ['endsOn', 'ends_on']] as const) {
     if (k in body) {
       if (body[k] === null || body[k] === '') v[col] = null;

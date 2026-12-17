@@ -150,7 +150,7 @@ export default function TournamentEditor({ id, siteAdmin, onBack }: { id: string
     try {
       const r = await api<TournamentData>('/' + encodeURIComponent(id));
       setD(r);
-      setDet((prev: any) => prev || { name: r.tournament.name, venue: r.tournament.venue || '', description: r.tournament.description || '', status: r.tournament.status, startsOn: r.tournament.startsOn || '', endsOn: r.tournament.endsOn || '' });
+      setDet((prev: any) => prev || { articleUrl: r.tournament.articleUrl || '', name: r.tournament.name, venue: r.tournament.venue || '', description: r.tournament.description || '', status: r.tournament.status, startsOn: r.tournament.startsOn || '', endsOn: r.tournament.endsOn || '' });
     } catch (x: any) { setErr(x.message); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
@@ -230,7 +230,7 @@ export default function TournamentEditor({ id, siteAdmin, onBack }: { id: string
       {tab === 'details' && det && (
         <form className={`${s.panel} ${s.form}`} onSubmit={async (e) => {
           e.preventDefault(); setErr(''); setMsg('');
-          try { await api(`/admin/tournaments/${t.id}`, 'PATCH', { ...det, venue: det.venue || null, description: det.description || null, startsOn: det.startsOn || null, endsOn: det.endsOn || null }); setMsg('Saved.'); load(); }
+          try { await api(`/admin/tournaments/${t.id}`, 'PATCH', { ...det, articleUrl: det.articleUrl.trim() || null, venue: det.venue || null, description: det.description || null, startsOn: det.startsOn || null, endsOn: det.endsOn || null }); setMsg('Saved.'); load(); }
           catch (x: any) { setErr(x.message); }
         }}>
           <div className={s.field}><span>Tournament logo</span>
@@ -254,6 +254,7 @@ export default function TournamentEditor({ id, siteAdmin, onBack }: { id: string
             <label className={s.field}><span>Starts</span><input className={s.input} type="date" value={det.startsOn} onChange={(e) => setDet({ ...det, startsOn: e.target.value })} /></label>
             <label className={s.field}><span>Ends</span><input className={s.input} type="date" value={det.endsOn} onChange={(e) => setDet({ ...det, endsOn: e.target.value })} /></label>
           </div>
+          <label className={s.field}><span>Preview article link</span><input className={s.input} value={det.articleUrl} onChange={(e) => setDet({ ...det, articleUrl: e.target.value })} placeholder="/article/... or https://..." /><small>Shows a "Read the full preview" button on the tournament page.</small></label>
           <label className={s.field}><span>About the tournament</span><textarea className={s.textarea} rows={4} value={det.description} onChange={(e) => setDet({ ...det, description: e.target.value })} placeholder="Organisers, prize money, format…" /></label>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className={`${s.btn} ${s.btnRed}`} type="submit">Save details</button>
