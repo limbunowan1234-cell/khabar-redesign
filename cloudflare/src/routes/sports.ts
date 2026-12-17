@@ -1,13 +1,17 @@
 import { Hono } from 'hono';
 import { verifyUser, isAdmin, isSuspended, type AppUser } from '../lib/auth';
+import { readUploadedFile, sniffImage } from './cdn';
+import { hashPassword, verifyPassword } from '../lib/password';
 
-type Bindings = { DB: D1Database; AUTH_JWT_SECRET: string };
+type Bindings = { DB: D1Database; AUTH_JWT_SECRET: string; IMAGES: R2Bucket };
 
 export const sports = new Hono<{ Bindings: Bindings }>();
 
 // Local sports section (/sports on the site). Public read; writes are for
-// sports staff: site admins plus users with the "sports" label. Only site
-// admins can hand out or take away that label (POST /admin/staff).
+// sports staff: site admins, users with the "sports" label, and anyone who
+// unlocked the desk with the shared sports password (an X-Sports-Key header,
+// see "Password access" below). Only site admins can hand out the label,
+// set the password, or delete a tournament.
 // Tables: db/migrations/2026-12-17-sports.sql.
 
 export const FORMATIONS: Record<number, string[]> = {
@@ -79,12 +83,59 @@ async function loadTournament(db: D1Database, slugOrId: string) {
   return db.prepare('SELECT * FROM sports_tournaments WHERE slug = ? OR id = ?').bind(slugOrId, slugOrId).first<any>();
 }
 
+// ---------- Password access ----------
+// A site admin sets one shared password (sports_access, hashed like account
+// passwords by lib/password.ts). POST /admin/unlock trades it, plus the person's name, for a signed
+// 30-day key the browser sends back as X-Sports-Key. Keys carry the
+// password's version, so changing the password signs everyone out.
+
+const KEY_DAYS = 30;
+const MAX_TRIES = 8; // wrong passwords per IP per 15 minutes
+const enc = new TextEncoder();
+const b64u = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s: string) => {
+  const t = s.replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(t + '='.repeat((4 - (t.length % 4)) % 4)), (ch) => ch.charCodeAt(0));
+};
+
+const ipHash = async (env: Bindings, ip: string) => b64u(await crypto.subtle.digest('SHA-256', enc.encode(ip + '|sports-unlock|' + env.AUTH_JWT_SECRET)));
+const hmacKey = (env: Bindings) => crypto.subtle.importKey('raw', enc.encode(env.AUTH_JWT_SECRET + '|sports-key'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+
+async function makeKey(env: Bindings, version: number, name: string): Promise<string> {
+  const body = b64u(enc.encode(JSON.stringify({ v: version, n: name, e: Date.now() + KEY_DAYS * 86_400_000 })));
+  return body + '.' + b64u(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(body)));
+}
+
+// The person behind a valid X-Sports-Key, or null.
+async function keyUser(c: any): Promise<AppUser | null> {
+  const raw = c.req.header('X-Sports-Key');
+  if (!raw || raw.length > 600) return null;
+  const [body, sig] = raw.split('.');
+  if (!body || !sig) return null;
+  try {
+    if (!(await crypto.subtle.verify('HMAC', await hmacKey(c.env), unb64u(sig), enc.encode(body)))) return null;
+    const k = JSON.parse(new TextDecoder().decode(unb64u(body))) as { v: number; n: string; e: number };
+    if (!(k.e > Date.now())) return null;
+    const row = await c.env.DB.prepare('SELECT version FROM sports_access WHERE id = 1').first();
+    if (!row || row.version !== k.v) return null;
+    return { $id: 'sports-password', name: `${k.n} (password)`, email: '', labels: ['sports'] } as AppUser;
+  } catch {
+    return null;
+  }
+}
+
+const cleanName = (x: unknown) => str(x, 40).replace(/[\u0000-\u001f<>]/g, '').trim();
+
 // ---------- Staff gate ----------
 
 async function staff(c: any): Promise<AppUser | Response> {
   const user = await verifyUser(c.req.raw, c.env);
-  if (!user) return c.json({ error: 'Please log in.' }, 401);
-  if (!isStaff(user)) return c.json({ error: 'Sports admins only.' }, 403);
+  if (!user || !isStaff(user)) {
+    const k = await keyUser(c);
+    if (k) return k;
+    if (!user) return c.json({ error: 'Please log in or enter the sports password.' }, 401);
+    return c.json({ error: 'Sports admins only.' }, 403);
+  }
   if (await isSuspended(c.env.DB, user.$id)) return c.json({ error: 'This account is suspended.' }, 403);
   return user;
 }
@@ -95,7 +146,72 @@ async function staff(c: any): Promise<AppUser | Response> {
 
 sports.get('/admin/me', async (c) => {
   const user = await verifyUser(c.req.raw, c.env);
-  return c.json({ canManage: isStaff(user), isSiteAdmin: isAdmin(user), formations: FORMATIONS });
+  const key = isStaff(user) ? null : await keyUser(c);
+  return c.json({ canManage: isStaff(user) || !!key, viaPassword: !!key, name: key?.name ?? user?.name ?? null, isSiteAdmin: isAdmin(user), formations: FORMATIONS });
+});
+
+// --- Password access ---
+// POST /admin/unlock {password, name} -> {key, name}: anyone with the sports password.
+sports.post('/admin/unlock', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const name = cleanName(body.name);
+  const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
+  if (name.length < 2) return c.json({ error: 'Type your name, so edits show who made them.' }, 400);
+  if (!password) return c.json({ error: 'Type the sports password.' }, 400);
+  const row = await c.env.DB.prepare('SELECT hash, version FROM sports_access WHERE id = 1').first<{ hash: string; version: number }>();
+  if (!row) return c.json({ error: 'Password access is switched off. Ask the site admin.' }, 403);
+  const ip = await ipHash(c.env, c.req.header('cf-connecting-ip') || 'unknown');
+  const slot = new Date(Math.floor(Date.now() / 900_000) * 900_000).toISOString();
+  const tries = await c.env.DB.prepare('SELECT count FROM sports_unlock_tries WHERE ip_hash = ? AND slot = ?').bind(ip, slot).first<{ count: number }>();
+  if ((tries?.count ?? 0) >= MAX_TRIES) return c.json({ error: 'Too many wrong tries. Wait 15 minutes.' }, 429);
+  if (!(await verifyPassword(password, row.hash))) {
+    await c.env.DB.batch([
+      c.env.DB.prepare('INSERT INTO sports_unlock_tries (ip_hash, slot, count) VALUES (?, ?, 1) ON CONFLICT (ip_hash, slot) DO UPDATE SET count = count + 1').bind(ip, slot),
+      c.env.DB.prepare("DELETE FROM sports_unlock_tries WHERE slot < ?").bind(new Date(Date.now() - 86_400_000).toISOString()),
+    ]);
+    return c.json({ error: 'Wrong password.' }, 403);
+  }
+  return c.json({ key: await makeKey(c.env, row.version, name), name });
+});
+
+// GET /admin/access (site admins): is password access on, and when was it last set?
+sports.get('/admin/access', async (c) => {
+  const user = await verifyUser(c.req.raw, c.env);
+  if (!isAdmin(user)) return c.json({ error: 'Site admins only.' }, 403);
+  const row = await c.env.DB.prepare('SELECT updated_by, updated_at FROM sports_access WHERE id = 1').first<any>();
+  return c.json({ enabled: !!row, updatedBy: row?.updated_by ?? null, updatedAt: row?.updated_at ?? null });
+});
+
+// POST /admin/access {password} sets or changes it (signing out every old key); {password: null} turns it off.
+sports.post('/admin/access', async (c) => {
+  const user = await verifyUser(c.req.raw, c.env);
+  if (!isAdmin(user)) return c.json({ error: 'Site admins only.' }, 403);
+  const body = await c.req.json().catch(() => ({}));
+  if (body.password === null) {
+    await c.env.DB.prepare('DELETE FROM sports_access WHERE id = 1').run();
+    return c.json({ enabled: false });
+  }
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (password.length < 6 || password.length > 100) return c.json({ error: 'Use 6 to 100 characters.' }, 400);
+  await c.env.DB.prepare(
+    `INSERT INTO sports_access (id, hash, version, updated_by, updated_at) VALUES (1, ?, 1, ?, datetime('now'))
+     ON CONFLICT (id) DO UPDATE SET hash = excluded.hash, version = sports_access.version + 1, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+  ).bind(await hashPassword(password), user!.name || user!.email).run();
+  return c.json({ enabled: true });
+});
+
+// POST /admin/upload (multipart "file") -> {fileId}: photos and crests for sports staff,
+// stored exactly like /cdn/articles uploads so the same public URLs serve them.
+sports.post('/admin/upload', async (c) => {
+  const u = await staff(c); if (u instanceof Response) return u;
+  const file = await readUploadedFile(c);
+  if (!file) return c.json({ error: 'file is required (max 10MB)' }, 400);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = sniffImage(bytes);
+  if (!kind) return c.json({ error: 'Only JPEG, PNG, WebP, GIF or AVIF images can be uploaded.' }, 415);
+  const key = crypto.randomUUID() + '.' + kind.ext;
+  await c.env.IMAGES.put(key, bytes, { httpMetadata: { contentType: kind.type } });
+  return c.json({ fileId: key });
 });
 
 // --- Sports staff (site admins only) ---

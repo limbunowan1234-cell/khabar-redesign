@@ -1,13 +1,22 @@
 import { getWorkerAuthToken } from '@/lib/appwrite';
 import { SPORTS_API } from '@/lib/sports';
 
-const WORKER = SPORTS_API.replace(/\/sports$/, '');
+// Password access: a 30-day key from POST /admin/unlock, kept in this
+// browser and sent as X-Sports-Key alongside any account login.
+const KEY_STORE = 'sports-desk-key';
+export const getSportsKey = () => { try { return localStorage.getItem(KEY_STORE); } catch { return null; } };
+export const setSportsKey = (k: string | null) => { try { if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE); } catch { /* private mode */ } };
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const token = await getWorkerAuthToken();
+  const key = getSportsKey();
+  return { ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(key ? { 'X-Sports-Key': key } : {}) };
+}
 
 export async function api<T = any>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const token = await getWorkerAuthToken();
   const res = await fetch(SPORTS_API + path, {
     method,
-    headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { ...(await authHeaders()), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
     cache: 'no-store',
   });
@@ -34,13 +43,13 @@ async function shrink(file: File, max = 900): Promise<Blob> {
   }
 }
 
-// Uploads through the site's existing image upload (POST /cdn/articles)
-// and returns the key the sports API stores as a photo or crest.
+// Uploads through POST /sports/admin/upload (stored like /cdn/articles
+// images, so password users can add photos too) and returns the key the
+// sports API stores as a photo or crest.
 export async function uploadImage(file: File, max = 900): Promise<string> {
-  const token = await getWorkerAuthToken();
   const fd = new FormData();
   fd.append('file', await shrink(file, max), 'photo.jpg');
-  const res = await fetch(WORKER + '/cdn/articles', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: fd });
+  const res = await fetch(SPORTS_API + '/admin/upload', { method: 'POST', headers: await authHeaders(), body: fd });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.fileId) throw new Error(json.error || 'Upload failed');
   return json.fileId as string;

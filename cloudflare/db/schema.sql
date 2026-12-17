@@ -743,3 +743,20 @@ CREATE TABLE ashylum_signals (
   at         INTEGER NOT NULL
 );
 CREATE INDEX ashylum_signals_to ON ashylum_signals (code, to_seat, id);
+
+-- Sports Desk password access (migrations/2026-12-17-sports-access.sql)
+CREATE TABLE IF NOT EXISTS sports_access (
+  id          INTEGER PRIMARY KEY CHECK (id = 1),   -- a single row
+  hash        TEXT NOT NULL,                       -- lib/password.ts format, salt included
+  version     INTEGER NOT NULL DEFAULT 1,
+  updated_by  TEXT,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Wrong-password guard: tries per hashed IP per 15-minute slot.
+CREATE TABLE IF NOT EXISTS sports_unlock_tries (
+  ip_hash  TEXT NOT NULL,
+  slot     TEXT NOT NULL,
+  count    INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (ip_hash, slot)
+);
