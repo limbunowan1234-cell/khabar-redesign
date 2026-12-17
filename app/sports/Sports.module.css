@@ -156,8 +156,8 @@
 .share { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: 800 13px var(--font-sans, system-ui); text-decoration: none; cursor: pointer; }
 .btn:hover { border-color: #3a4357; }
-.btnNeon { background: var(--neon); border-color: var(--neon); color: var(--neonInk); }
-.btnWa { background: #25d366; border-color: #25d366; color: #062b14; }
+.page .btnNeon { background: var(--neon); border-color: var(--neon); color: var(--neonInk); }
+.page .btnWa { background: #25d366; border-color: #25d366; color: #062b14; }
 .btn:focus-visible, .tabs a:focus-visible, .card:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
 
 /* News */
@@ -191,3 +191,12 @@
   .mid { min-width: 74px; }
   .score { font-size: 24px; }
 }
+
+/* Slim footer */
+.footer { border-top: 1px solid var(--line); margin-top: 40px; }
+.footerIn { max-width: 1120px; margin: 0 auto; padding: 18px 16px 26px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
+.footerLinks, .footerSocial { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.page .footer a { color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+.page .footer a:hover { color: var(--neon); }
+.page .footerLinks a:first-child { color: var(--text); font-weight: 800; }
+.footerNote { width: 100%; margin: 4px 0 0; font-size: 12px; color: #6b7588; }

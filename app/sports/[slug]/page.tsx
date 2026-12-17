@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { CSSProperties } from 'react';
-import SiteFooter from '@/components/SiteFooter';
+import SportsFooter from '@/components/sports/SportsFooter';
 import NewsGrid from '@/components/sports/NewsGrid';
 import ShareButtons from '@/components/sports/ShareButtons';
 import { Avatar, Crest, MatchCard, SportsBar } from '@/components/sports/ui';
@@ -236,7 +236,7 @@ export default async function TournamentPage({ params }: PageProps<'/sports/[slu
           )}
         </section>
       </main>
-      <SiteFooter />
+      <SportsFooter />
     </div>
   );
 }

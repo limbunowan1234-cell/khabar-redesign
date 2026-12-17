@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import SiteFooter from '@/components/SiteFooter';
+import SportsFooter from '@/components/sports/SportsFooter';
 import NewsGrid from '@/components/sports/NewsGrid';
 import { SportsBar } from '@/components/sports/ui';
 import { fetchSportsNews, fetchTournaments, fmtDate, imgUrl, SITE, T_STATUS_LABEL } from '@/lib/sports';
@@ -51,7 +51,7 @@ export default async function SportsHome() {
           <Link href="/genre/sports" className={s.moreLink}>All sports news →</Link>
         </section>
       </main>
-      <SiteFooter />
+      <SportsFooter />
     </div>
   );
 }

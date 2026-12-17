@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { CSSProperties } from 'react';
-import SiteFooter from '@/components/SiteFooter';
+import SportsFooter from '@/components/sports/SportsFooter';
 import Pitch from '@/components/sports/Pitch';
 import ShareButtons from '@/components/sports/ShareButtons';
 import { Avatar, Crest, SportsBar, StatusPill } from '@/components/sports/ui';
@@ -150,7 +150,7 @@ export default async function MatchPage({ params }: PageProps<'/sports/[slug]/ma
 
         <p style={{ marginTop: 34 }}><Link className={s.btn} href={`/sports/${t.slug}`}>← All {t.name} matches</Link></p>
       </main>
-      <SiteFooter />
+      <SportsFooter />
     </div>
   );
 }
