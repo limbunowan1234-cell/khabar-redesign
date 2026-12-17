@@ -36,6 +36,7 @@ export default function SiteFooter({ isDarkMode }: { isDarkMode?: boolean }) {
               {TOPICS.map((t) => (
                 <a key={t.slug} href={'/topic/' + t.slug} style={linkStyle}>{t.name}</a>
               ))}
+              <a href="/sports" style={linkStyle}>Local Sports</a>
             </div>
           </div>
           <div style={{ flex: '1 1 140px' }}>

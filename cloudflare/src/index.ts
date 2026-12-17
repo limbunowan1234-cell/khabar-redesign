@@ -34,6 +34,7 @@ import { reunion } from './routes/reunion';
 import { trackers, runTrackerAutoUpdate } from './routes/trackers';
 import { partnerNews } from './routes/partnerNews';
 import { ghumti, runGhumtiBulletins } from './routes/ghumti';
+import { sports } from './routes/sports';
 
 type Bindings = { DB: D1Database; IMAGES: R2Bucket; REUNION_PRIVATE: R2Bucket; AUTH_JWT_SECRET: string; AI: Ai; TURNSTILE_SECRET?: string; GHUMTI_AI_MOCK?: string; TRACKER_AI_MOCK?: string };
 
@@ -109,6 +110,7 @@ app.route('/reunion', reunion);
 app.route('/trackers', trackers);
 app.route('/partner-news', partnerNews);
 app.route('/ghumti', ghumti);
+app.route('/sports', sports);
 
 export default {
   fetch: app.fetch,

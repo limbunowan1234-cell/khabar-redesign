@@ -33,6 +33,29 @@ async function getPhotos(): Promise<any[]> {
     return [];
   }
 }
+// Each tournament page plus every match that has been played or is live.
+async function sportsUrls(): Promise<MetadataRoute.Sitemap> {
+  try {
+    const res = await fetch(WORKER_URL + '/sports', { next: { revalidate: 3600 } });
+    if (!res.ok) return [];
+    const { tournaments = [] } = await res.json();
+    const out: MetadataRoute.Sitemap = [];
+    for (const t of tournaments) {
+      out.push({ url: SITE + '/sports/' + t.slug, lastModified: new Date(t.updatedAt || Date.now()), changeFrequency: 'daily', priority: 0.7 });
+      const r = await fetch(WORKER_URL + '/sports/' + encodeURIComponent(t.slug), { next: { revalidate: 3600 } });
+      if (!r.ok) continue;
+      const d = await r.json();
+      for (const m of d.matches || []) {
+        if (m.status !== 'ft' && m.status !== 'live') continue;
+        out.push({ url: SITE + '/sports/' + t.slug + '/match/' + m.matchNo, lastModified: new Date(m.updatedAt || Date.now()), changeFrequency: 'weekly', priority: 0.5 });
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [articles, photos] = await Promise.all([getArticles(), getPhotos()]);
   const articleUrls: MetadataRoute.Sitemap = articles.filter((a: any) => !isThinArticle(a)).map((a: any) => ({
@@ -60,6 +83,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...allMonths().map((m) => ({ url: SITE + '/calendar/' + ymSlug(m.year, m.month), lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.5 })),
     { url: SITE + '/ghumti', lastModified: new Date(), changeFrequency: 'hourly' as const, priority: 0.7 },
     { url: SITE + '/ghumti/privacy', lastModified: new Date(), changeFrequency: 'yearly' as const, priority: 0.2 },
+    { url: SITE + '/sports', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.7 },
     { url: SITE + '/apps', lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.5 },
     { url: SITE + '/bring-anmol-home', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.7 },
     { url: SITE + '/play/simon-speed', lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.5 },
@@ -72,5 +96,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...GENRES.filter((g) => articles.filter((a: any) => a.genre === g).length >= MIN_SECTION_ARTICLES).map((g) => ({ url: SITE + '/genre/' + slugify(g), lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.7 })),
     ...TOPICS.map((t) => ({ url: SITE + '/topic/' + t.slug, lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.7 })),
   ];
-  return [...staticUrls, ...sectionUrls, ...articleUrls, ...photoUrls];
+  return [...staticUrls, ...sectionUrls, ...(await sportsUrls()), ...articleUrls, ...photoUrls];
 }
