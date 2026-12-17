@@ -27,7 +27,7 @@ const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 // Shared by every /cdn upload route below. Returns the validated File, or
 // writes an error response to `err` and returns null.
-async function readUploadedFile(c: any): Promise<File | null> {
+export async function readUploadedFile(c: any): Promise<File | null> {
   const formData = await c.req.formData().catch(() => null);
   const file = formData?.get('file') as File | null;
   if (!file || typeof file === 'string' || typeof file.arrayBuffer !== 'function') {
