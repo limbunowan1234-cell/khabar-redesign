@@ -231,3 +231,28 @@ export function fmtNewsDate(iso: string | null): string {
   const d = new Date(iso);
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
+
+// ---------- homepage strip ----------
+
+export type HomeSports = { tournament: Tournament; teams: Team[]; matches: Match[]; label: string } | null;
+
+// The tournament to feature on the homepage (live first, then upcoming)
+// and up to three matches: anything live, else the next fixtures, plus the
+// latest result.
+export async function fetchHomeSports(): Promise<HomeSports> {
+  const list = await fetchTournaments();
+  const t = (list?.tournaments || []).find((x) => x.status === 'live' || x.status === 'upcoming');
+  if (!t) return null;
+  const d = await fetchTournament(t.slug);
+  if (!d) return null;
+  const byKick = (a: Match, b: Match) => (a.kickoff || '9').localeCompare(b.kickoff || '9') || a.matchNo - b.matchNo;
+  const live = d.matches.filter((m) => m.status === 'live');
+  const next = d.matches.filter((m) => m.status === 'scheduled').sort(byKick);
+  const done = d.matches.filter((m) => m.status === 'ft').sort((a, b) => byKick(b, a));
+  let picks: Match[]; let label: string;
+  if (live.length) { picks = [...live.slice(0, 2), ...done.slice(0, 1)]; label = 'Live now'; }
+  else if (done.length) { picks = [...done.slice(0, 1), ...next.slice(0, 2)]; label = 'Latest & next'; }
+  else { picks = next.slice(0, 3); label = 'Coming up'; }
+  const used = new Set(picks.flatMap((m) => [m.homeTeamId, m.awayTeamId]).filter(Boolean) as string[]);
+  return { tournament: d.tournament, teams: d.teams.filter((x) => used.has(x.id)), matches: picks, label };
+}

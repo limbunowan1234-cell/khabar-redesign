@@ -42,6 +42,7 @@ export default function GenreNav({ selectedGenre, selectedDistrict }: {
               </Link>
             );
           })}
+          <Link href="/sports" className={styles.sign}>⚽ Sports</Link>
         </div>
 
         <div className={styles.menu}>
