@@ -106,7 +106,9 @@ export function tournamentCard(d: TournamentData, w: number, h: number) {
   const k = w / 1200;
   const played = matches.filter((m) => m.status === 'ft').length;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: w, height: h, background: `radial-gradient(800px 500px at 85% 0%, rgba(200,255,60,.22), ${BG})`, color: '#fff', fontFamily: 'Inter', padding: 64 * k }}>
+    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: w, height: h, background: `radial-gradient(800px 500px at 85% 0%, rgba(200,255,60,.22), ${BG})`, color: '#fff', fontFamily: 'Inter', padding: 64 * k, position: 'relative' }}>
+      {t.banner && <img alt="" src={imgUrl(t.banner)} width={w} height={h} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, objectFit: 'cover' }} />}
+      {t.banner && <div style={{ display: 'flex', position: 'absolute', left: 0, top: 0, width: w, height: h, background: 'linear-gradient(90deg, rgba(7,9,15,.95) 0%, rgba(7,9,15,.75) 55%, rgba(7,9,15,.35) 100%)' }} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div style={{ display: 'flex', fontSize: 28 * k, fontWeight: 900, letterSpacing: 3 }}>KHABAR&nbsp;<span style={{ color: NEON }}>SPORTS</span></div>
         {t.logo && <img alt="" src={imgUrl(t.logo)} width={Math.round(150 * k)} height={Math.round(150 * k)} style={{ objectFit: 'contain' }} />}

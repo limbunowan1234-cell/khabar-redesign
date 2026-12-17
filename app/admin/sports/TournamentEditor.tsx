@@ -8,14 +8,14 @@ import MatchEditor from './MatchEditor';
 
 type Tab = 'matches' | 'teams' | 'details';
 
-export function PhotoPick({ value, onChange, round = true, label = 'Photo' }: { value: string | null; onChange: (key: string | null) => void; round?: boolean; label?: string }) {
+export function PhotoPick({ value, onChange, round = true, label = 'Photo', wide = false }: { value: string | null; onChange: (key: string | null) => void; round?: boolean; label?: string; wide?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
       <button type="button" title={label} onClick={() => ref.current?.click()} disabled={busy}
-        style={{ width: 44, height: 44, borderRadius: round ? '50%' : 10, overflow: 'hidden', border: '1px dashed #3c4757', background: '#1c2430', color: '#98a2b3', cursor: 'pointer', padding: 0, font: '700 11px system-ui', flex: 'none' }}>
+        style={{ width: wide ? 260 : 44, height: wide ? 98 : 44, borderRadius: round && !wide ? '50%' : 10, overflow: 'hidden', border: '1px dashed #3c4757', background: '#1c2430', color: '#98a2b3', cursor: 'pointer', padding: 0, font: '700 11px system-ui', flex: 'none' }}>
         {busy ? '…' : value ? <img src={imgUrl(value)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '+ ' + label}
       </button>
       {value && !busy && <button type="button" className={`${s.btn} ${s.btnGhost}`} style={{ padding: '4px 8px' }} onClick={() => onChange(null)}>Remove</button>}
@@ -24,7 +24,7 @@ export function PhotoPick({ value, onChange, round = true, label = 'Photo' }: { 
         const f = e.target.files?.[0]; e.target.value = '';
         if (!f) return;
         setBusy(true); setErr('');
-        try { onChange(await uploadImage(f)); } catch (x: any) { setErr(x.message); } finally { setBusy(false); }
+        try { onChange(await uploadImage(f, wide ? 1800 : 900)); } catch (x: any) { setErr(x.message); } finally { setBusy(false); }
       }} />
     </span>
   );
@@ -236,6 +236,10 @@ export default function TournamentEditor({ id, siteAdmin, onBack }: { id: string
           <div className={s.field}><span>Tournament logo</span>
             <PhotoPick value={t.logo} round={false} label="Logo" onChange={async (logo) => { setErr(''); try { await api(`/admin/tournaments/${t.id}`, 'PATCH', { logo }); setMsg(logo ? 'Logo saved.' : 'Logo removed.'); load(); } catch (x: any) { setErr(x.message); } }} />
             <small>Shown at the top of the tournament page and on every share poster.</small>
+          </div>
+          <div className={s.field}><span>Hero banner</span>
+            <PhotoPick value={t.banner} wide label="Banner" onChange={async (banner) => { setErr(''); try { await api(`/admin/tournaments/${t.id}`, 'PATCH', { banner }); setMsg(banner ? 'Banner saved.' : 'Banner removed.'); load(); } catch (x: any) { setErr(x.message); } }} />
+            <small>A wide photo or poster (landscape works best, e.g. 1600×600). It sits behind the tournament name, darkened so the text stays readable.</small>
           </div>
           <label className={s.field}><span>Name</span><input className={s.input} value={det.name} onChange={(e) => setDet({ ...det, name: e.target.value })} /></label>
           <div className={s.formRow}>

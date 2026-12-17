@@ -52,7 +52,7 @@ function slugify(s: string): string {
 
 const tJson = (r: any) => ({
   id: r.id, slug: r.slug, name: r.name, sport: r.sport, teamSize: r.team_size, venue: r.venue,
-  description: r.description, logo: r.logo || null, status: r.status, startsOn: r.starts_on, endsOn: r.ends_on, updatedAt: r.updated_at,
+  description: r.description, logo: r.logo || null, banner: r.banner || null, status: r.status, startsOn: r.starts_on, endsOn: r.ends_on, updatedAt: r.updated_at,
 });
 const teamJson = (r: any) => ({ id: r.id, name: r.name, shortName: r.short_name, area: r.area, color: r.color, logo: r.logo || null });
 const playerJson = (r: any) => ({ id: r.id, teamId: r.team_id, name: r.name, number: r.number, position: r.position, photo: r.photo || null });
@@ -135,6 +135,7 @@ function parseTournament(body: any, creating: boolean): { v: Record<string, unkn
   if ('description' in body) v.description = optStr(body.description, 2000);
   if ('status' in body) { if (!T_STATUSES.includes(body.status)) return { v, error: 'Bad status.' }; v.status = body.status; }
   if ('logo' in body) { const e = parseImage(v, 'logo', body.logo); if (e) return { v, error: e }; }
+  if ('banner' in body) { const e = parseImage(v, 'banner', body.banner); if (e) return { v, error: e }; }
   for (const [k, col] of [['startsOn', 'starts_on'], ['endsOn', 'ends_on']] as const) {
     if (k in body) {
       if (body[k] === null || body[k] === '') v[col] = null;

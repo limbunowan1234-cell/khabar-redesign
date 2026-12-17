@@ -36,10 +36,10 @@ async function shrink(file: File, max = 900): Promise<Blob> {
 
 // Uploads through the site's existing image upload (POST /cdn/articles)
 // and returns the key the sports API stores as a photo or crest.
-export async function uploadImage(file: File): Promise<string> {
+export async function uploadImage(file: File, max = 900): Promise<string> {
   const token = await getWorkerAuthToken();
   const fd = new FormData();
-  fd.append('file', await shrink(file), 'photo.jpg');
+  fd.append('file', await shrink(file, max), 'photo.jpg');
   const res = await fetch(WORKER + '/cdn/articles', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: fd });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.fileId) throw new Error(json.error || 'Upload failed');

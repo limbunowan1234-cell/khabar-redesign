@@ -81,7 +81,7 @@ export default async function TournamentPage({ params }: PageProps<'/sports/[slu
     <div className={s.page}>
       <SportsBar back={{ href: '/sports', label: 'All sports' }} />
       <main className={s.wrap}>
-        <section className={s.hero}>
+        <section className={`${s.hero} ${t.banner ? s.heroBanner : ''}`} style={t.banner ? ({ '--banner': `url("${imgUrl(t.banner)}")` } as CSSProperties) : undefined}>
           <p className={s.kicker}>
             <span className={`${s.pill} ${t.status === 'live' ? s.pillLive : s.pillNeon}`}>{T_STATUS_LABEL[t.status]}</span>
             {t.teamSize}-a-side football{t.venue ? ' · ' + t.venue : ''}

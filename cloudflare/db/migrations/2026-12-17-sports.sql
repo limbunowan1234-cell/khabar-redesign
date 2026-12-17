@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS sports_tournaments (
   team_size INTEGER NOT NULL DEFAULT 7,      -- players on the field per side
   venue TEXT,
   description TEXT,
+  banner TEXT,                               -- optional wide hero image behind the tournament header
   logo TEXT,                                 -- optional tournament logo: an IMAGES key from POST /cdn/articles
   status TEXT NOT NULL DEFAULT 'upcoming',   -- upcoming | live | completed
   starts_on TEXT,                            -- YYYY-MM-DD
