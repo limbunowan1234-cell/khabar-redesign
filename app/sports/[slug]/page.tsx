@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { CSSProperties } from 'react';
 import SiteFooter from '@/components/SiteFooter';
+import NewsGrid from '@/components/sports/NewsGrid';
 import ShareButtons from '@/components/sports/ShareButtons';
 import { Avatar, Crest, MatchCard, SportsBar } from '@/components/sports/ui';
 import {
-  dayKey, fetchTournament, fmtDate, imgUrl, fmtKickoff, groupTables, hasScore, rounds, SITE, T_STATUS_LABEL, teamColor, teamName,
+  dayKey, fetchTournament, fetchTournamentNews, fmtDate, imgUrl, fmtKickoff, groupTables, hasScore, rounds, SITE, T_STATUS_LABEL, teamColor, teamName,
   topScorers, winnerSide, type Match, type Team,
 } from '@/lib/sports';
 import s from '../Sports.module.css';
@@ -53,6 +54,7 @@ export default async function TournamentPage({ params }: PageProps<'/sports/[slu
   const d = await fetchTournament(slug);
   if (!d) notFound();
   const { tournament: t, matches, events, players } = d;
+  const news = await fetchTournamentNews(t.name);
   const teams = new Map(d.teams.map((x) => [x.id, x]));
   const tables = groupTables(d.teams, matches);
   const ko = rounds(matches);
@@ -110,6 +112,7 @@ export default async function TournamentPage({ params }: PageProps<'/sports/[slu
           {ko.length > 1 && <a href="#bracket">Bracket</a>}
           {tables.length > 0 && <a href="#table">Table</a>}
           <a href="#scorers">Top scorers</a>
+          {news.length > 0 && <a href="#news">News</a>}
           <a href="#teams">Teams</a>
         </nav>
 
@@ -199,6 +202,13 @@ export default async function TournamentPage({ params }: PageProps<'/sports/[slu
               </ol>
             )}
         </section>
+
+        {news.length > 0 && (
+          <section id="news" className={s.section}>
+            <h2 className={s.h2}>News</h2>
+            <NewsGrid items={news} />
+          </section>
+        )}
 
         <section id="teams" className={s.section}>
           <h2 className={s.h2}>Teams</h2>

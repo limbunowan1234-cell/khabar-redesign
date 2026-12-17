@@ -160,6 +160,23 @@
 .btnWa { background: #25d366; border-color: #25d366; color: #062b14; }
 .btn:focus-visible, .tabs a:focus-visible, .card:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
 
+/* News */
+.news { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.newsCard { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--panel); border: 1px solid var(--line); text-decoration: none; transition: border-color 0.12s, transform 0.12s; }
+.newsCard:hover { border-color: var(--neon); transform: translateY(-1px); }
+.newsCard img, .newsNoImg { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--panel2); }
+.newsNoImg { display: grid; place-items: center; font-size: 34px; }
+.newsBody { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; }
+.newsBody b { font: 800 16px/1.3 var(--font-sans, system-ui); }
+.newsDeck { font-size: 13.5px; line-height: 1.5; color: #c3cbd8; }
+@media (min-width: 760px) {
+  .newsLead { grid-column: span 2; flex-direction: row; }
+  .newsLead img, .newsLead .newsNoImg { flex: none; width: 55%; aspect-ratio: auto; min-height: 240px; }
+  .newsLead .newsBody { justify-content: flex-end; padding: 20px; }
+  .newsLead b { font-size: 22px; }
+}
+.page .moreLink { display: inline-block; margin-top: 14px; color: var(--neon); font: 800 13px var(--font-sans, system-ui); text-decoration: none; }
+
 /* Tournament list */
 .tGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 10px; }
 .tCard { display: block; padding: 20px; border-radius: 22px; background: linear-gradient(140deg, rgba(200, 255, 60, 0.12), transparent 55%), var(--panel); border: 1px solid var(--line); text-decoration: none; }

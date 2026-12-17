@@ -183,3 +183,48 @@ export function formationSpots(formation: string): { x: number; y: number }[] {
   });
   return spots;
 }
+
+// ---------- sports news (articles from the newsroom) ----------
+
+export type NewsItem = { id: string; href: string; title: string; deck: string; image: string; publishedAt: string | null };
+
+function toNews(a: any): NewsItem {
+  const img = a?.youtube_id ? `https://img.youtube.com/vi/${a.youtube_id}/hqdefault.jpg`
+    : a?.imageFileId && !['Text', 'null', 'undefined', ''].includes(String(a.imageFileId)) ? WORKER + '/cdn/articles/' + a.imageFileId : '';
+  const text = String(a.sideHeader || a.content || '').replace(/\[\[image:\d+\]\]/g, '').replace(/[#>*|_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return { id: a.$id, href: '/article/' + (a.slug || a.$id), title: a.title, deck: text.length > 140 ? text.slice(0, 137).trimEnd() + '…' : text, image: img, publishedAt: a.publishedAt || a.$createdAt || null };
+}
+
+async function articles(query: string, revalidate = 300): Promise<any[]> {
+  try {
+    const res = await fetch(WORKER + '/articles?' + query, { next: { revalidate } });
+    if (!res.ok) return [];
+    return (await res.json()).documents || [];
+  } catch {
+    return [];
+  }
+}
+
+// Latest stories filed under the Sports genre.
+export async function fetchSportsNews(limit = 9): Promise<NewsItem[]> {
+  return (await articles('genre=Sports&limit=' + limit)).map(toNews);
+}
+
+// The words a story about this tournament would use: "Pradhan Cup Season 2"
+// matches any story mentioning "Pradhan Cup", whatever its genre.
+export function tournamentKey(name: string): string {
+  return name.replace(/\(.*?\)/g, ' ').replace(/\b(season|edition|s)\s*\d+\b/gi, ' ').replace(/\b(19|20)\d{2}\b/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export async function fetchTournamentNews(name: string, limit = 6): Promise<NewsItem[]> {
+  const key = tournamentKey(name).toLowerCase();
+  if (key.length < 4) return [];
+  const docs = await articles('limit=300');
+  return docs.filter((a) => (String(a.title || '') + ' ' + String(a.content || '')).toLowerCase().includes(key)).slice(0, limit).map(toNews);
+}
+
+export function fmtNewsDate(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
