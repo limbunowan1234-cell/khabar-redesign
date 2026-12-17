@@ -30,6 +30,18 @@ export function PhotoPick({ value, onChange, round = true, label = 'Photo', wide
   );
 }
 
+// Date plus an optional time. Stored as "YYYY-MM-DD" (time TBA) or "YYYY-MM-DDTHH:MM".
+export function KickoffInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [date, time] = (value || '').split('T');
+  const set = (d: string, t: string) => onChange(d ? (t ? d + 'T' + t : d) : '');
+  return (
+    <span style={{ display: 'flex', gap: 8 }}>
+      <input className={s.input} type="date" value={date || ''} onChange={(e) => set(e.target.value, time || '')} aria-label="Match date" />
+      <input className={s.input} type="time" value={time || ''} disabled={!date} onChange={(e) => set(date || '', e.target.value)} aria-label="Kick-off time (leave empty if not announced)" style={{ maxWidth: 130 }} />
+    </span>
+  );
+}
+
 function TeamCard({ team, squad, onChange }: { team: Team; squad: Player[]; onChange: () => void }) {
   const [f, setF] = useState({ name: team.name, shortName: team.shortName || '', area: team.area || '', color: team.color || '#c41e3a' });
   const [p, setP] = useState({ name: '', number: '', position: '' });
@@ -127,7 +139,7 @@ function NewMatch({ d, onDone }: { d: TournamentData; onDone: () => void }) {
         <label className={s.field}><span>Away team</span>{teamSel(f.away, 'away')}{!f.away && <input className={s.input} placeholder='or label, e.g. "Winner M2"' value={f.awayLabel} onChange={(e) => setF({ ...f, awayLabel: e.target.value })} />}</label>
       </div>
       <div className={s.formRow}>
-        <label className={s.field}><span>Kick-off (India time)</span><input className={s.input} type="datetime-local" value={f.kickoff} onChange={(e) => setF({ ...f, kickoff: e.target.value })} /></label>
+        <label className={s.field}><span>Date and kick-off (India time; leave the time empty if not announced)</span><KickoffInput value={f.kickoff} onChange={(v) => setF({ ...f, kickoff: v })} /></label>
         <label className={s.field}><span>Ground</span><input className={s.input} value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} /></label>
       </div>
       <div><button className={`${s.btn} ${s.btnRed}`} type="submit">Add match</button></div>

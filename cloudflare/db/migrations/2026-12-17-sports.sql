@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS sports_matches (
   away_team_id TEXT,
   home_label TEXT,                           -- shown until a team is set, e.g. "Winner M3"
   away_label TEXT,
-  kickoff TEXT,                              -- YYYY-MM-DDTHH:MM, India time
+  kickoff TEXT,                              -- YYYY-MM-DDTHH:MM India time, or YYYY-MM-DD when the time is TBA
   venue TEXT,
   status TEXT NOT NULL DEFAULT 'scheduled',  -- scheduled | live | ft | postponed | cancelled
   home_score INTEGER,

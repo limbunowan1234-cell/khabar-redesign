@@ -33,7 +33,8 @@ const optInt = (x: unknown, min: number, max: number): number | null | undefined
   return n;
 };
 const uid = () => crypto.randomUUID();
-const KICKOFF_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+// A date with a time ("2027-01-05T14:00"), or a date alone when the time is not announced yet.
+const KICKOFF_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 // Photos are uploaded first with POST /cdn/articles, which returns this key.
@@ -318,7 +319,7 @@ async function parseMatch(db: D1Database, tournamentId: string, body: any, creat
   if ('kickoff' in body) {
     if (!body.kickoff) v.kickoff = null;
     else if (KICKOFF_RE.test(body.kickoff)) v.kickoff = body.kickoff;
-    else return { v, error: 'Kick-off must be a date and time.' };
+    else return { v, error: 'Kick-off must be a date (and optionally a time).' };
   }
   if ('status' in body) { if (!STATUSES.includes(body.status)) return { v, error: 'Bad match status.' }; v.status = body.status; }
   for (const [k, col] of [['homeScore', 'home_score'], ['awayScore', 'away_score'], ['homePens', 'home_pens'], ['awayPens', 'away_pens']] as const) {

@@ -7,7 +7,7 @@ import Pitch from '@/components/sports/Pitch';
 import ShareButtons from '@/components/sports/ShareButtons';
 import { Avatar, Crest, SportsBar, StatusPill } from '@/components/sports/ui';
 import {
-  fetchMatch, fmtKickoff, hasScore, scorersFor, SITE, teamColor, teamName, winnerSide, type Player,
+  fetchMatch, fmtKickoff, hasScore, kickoffTime, scorersFor, SITE, teamColor, teamName, winnerSide, type Player,
 } from '@/lib/sports';
 import s from '../../../Sports.module.css';
 
@@ -74,7 +74,7 @@ export default async function MatchPage({ params }: PageProps<'/sports/[slug]/ma
             <div className={s.boardScore}>
               {scored
                 ? <div className={s.big}>{m.homeScore ?? 0}<span style={{ opacity: 0.4 }}>–</span>{m.awayScore ?? 0}</div>
-                : <div className={s.bigTime}>{m.kickoff ? fmtKickoff(m.kickoff, false).split(' · ')[1] : 'TBA'}</div>}
+                : <div className={s.bigTime}>{kickoffTime(m.kickoff)}</div>}
               {m.homePens != null && m.awayPens != null && <div className={s.pens} style={{ fontSize: 14 }}>Penalties {m.homePens}–{m.awayPens}</div>}
               <div className={s.meta}>{m.kickoff ? fmtKickoff(m.kickoff).split(' · ')[0] : ''}</div>
             </div>

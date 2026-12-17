@@ -5,6 +5,7 @@ import Pitch from '@/components/sports/Pitch';
 import { teamName, type Lineup, type Match, type MatchData, type MatchEvent, type Player, type TournamentData } from '@/lib/sports';
 import s from '../reunion/Reunion.module.css';
 import { api } from './api';
+import { KickoffInput } from './TournamentEditor';
 
 const STATUS_BTNS: [Match['status'], string][] = [['scheduled', 'Upcoming'], ['live', 'Live'], ['ft', 'Full time'], ['postponed', 'Postponed'], ['cancelled', 'Cancelled']];
 const KIND_LABEL: Record<MatchEvent['kind'], string> = { goal: '⚽ Goal', penalty: '⚽ Penalty', own_goal: '⚽ Own goal', yellow: '🟨 Yellow', red: '🟥 Red' };
@@ -254,7 +255,7 @@ export default function MatchEditor({ d, m, onBack, onChange }: { d: TournamentD
             ))}
           </div>
           <div className={s.formRow}>
-            <label className={s.field}><span>Kick-off (India time)</span><input className={s.input} type="datetime-local" value={f.kickoff} onChange={(e) => setF({ ...f, kickoff: e.target.value })} /></label>
+            <label className={s.field}><span>Date and kick-off (India time; leave the time empty if not announced)</span><KickoffInput value={f.kickoff} onChange={(v) => setF({ ...f, kickoff: v })} /></label>
             <label className={s.field}><span>Ground</span><input className={s.input} value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} /></label>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import s from '@/app/sports/Sports.module.css';
 import {
-  fmtKickoff, hasScore, imgUrl, initials, inkOn, teamColor, teamName, winnerSide, STATUS_LABEL,
+  fmtKickoff, hasScore, imgUrl, initials, inkOn, kickoffTime, teamColor, teamName, winnerSide, STATUS_LABEL,
   type Match, type Player, type Team,
 } from '@/lib/sports';
 
@@ -62,7 +62,7 @@ export function MatchCard({ m, teams, slug }: { m: Match; teams: Map<string, Tea
       <span className={s.mid}>
         {scored
           ? <span className={s.score}>{m.homeScore ?? 0} – {m.awayScore ?? 0}</span>
-          : <span className={s.time}>{m.kickoff ? fmtKickoff(m.kickoff, false).split(' · ')[1] : 'TBA'}</span>}
+          : <span className={s.time}>{kickoffTime(m.kickoff)}</span>}
         {m.homePens != null && m.awayPens != null && <span className={s.pens} style={{ display: 'block' }}>Pens {m.homePens}–{m.awayPens}</span>}
         <span className={s.meta} style={{ display: 'block' }}>{m.status === 'live' ? <span style={{ color: 'var(--red)' }}>● Live</span> : m.status === 'ft' ? 'FT' : STATUS_LABEL[m.status]}</span>
       </span>

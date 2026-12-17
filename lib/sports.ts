@@ -70,6 +70,7 @@ export function fmtKickoff(k: string | null, withDay = true): string {
   const [d, t] = k.split('T');
   const [y, mo, da] = d.split('-').map(Number);
   const wd = DAYS[new Date(Date.UTC(y, mo - 1, da)).getUTCDay()];
+  if (!t) return `${withDay ? wd + ', ' : ''}${da} ${MONTHS[mo - 1]} · Time TBA`;
   const [h24, mi] = (t || '00:00').split(':').map(Number);
   const ap = h24 >= 12 ? 'PM' : 'AM';
   const h = h24 % 12 || 12;
@@ -80,6 +81,8 @@ export function fmtDate(d: string | null): string {
   const [y, mo, da] = d.split('-').map(Number);
   return `${da} ${MONTHS[mo - 1]} ${y}`;
 }
+// Just the clock time for a match card ("2:00 PM"), or "TBA".
+export const kickoffTime = (k: string | null) => (k && k.includes('T') ? fmtKickoff(k, false).split(' · ')[1] : 'TBA');
 export const dayKey = (m: Match) => (m.kickoff ? m.kickoff.slice(0, 10) : 'tba');
 
 export function teamName(teams: Map<string, Team>, id: string | null, label: string | null): string {
