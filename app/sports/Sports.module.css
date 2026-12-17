@@ -22,9 +22,16 @@
 
 /* Hero */
 .hero { position: relative; overflow: hidden; padding: 44px 0 30px; }
-.heroBanner { margin: 16px 0 0; padding: 120px 20px 28px; border-radius: 26px; background: linear-gradient(180deg, rgba(7, 9, 15, 0.15) 0%, rgba(7, 9, 15, 0.7) 45%, rgba(7, 9, 15, 0.96) 100%), var(--banner) center / cover no-repeat; border: 1px solid var(--line); }
+.heroBanner { margin: 16px 0 0; padding: 0 20px 28px; border-radius: 26px; background: #07090f; border: 1px solid var(--line); }
+.heroBanner > :not(.heroArt) { position: relative; }
 .heroBanner .lede { color: #e4e9f1; }
-@media (min-width: 760px) { .heroBanner { padding: 200px 32px 32px; } }
+.heroArt { position: relative; margin: 0 -20px -96px; aspect-ratio: 1 / 1; }
+.heroArt img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.heroArt::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7, 9, 15, 0) 55%, #07090f 100%); }
+@media (min-width: 760px) {
+  .heroBanner { padding: 0 32px 32px; }
+  .heroArt { margin: 0 -32px -90px; aspect-ratio: 21 / 9; }
+}
 .hero::after { content: ''; position: absolute; inset: auto -20% -60% auto; width: 520px; height: 520px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.05); pointer-events: none; }
 .kicker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; font: 800 11px var(--font-sans, system-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); }
