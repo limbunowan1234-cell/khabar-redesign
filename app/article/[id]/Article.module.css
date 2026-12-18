@@ -153,7 +153,7 @@ a.authorName:hover { text-decoration: underline; }
 
 @media (max-width: 760px) {
   .heroWrap { padding: 0; }
-  .hero img { border-radius: 0; aspect-ratio: 4 / 3; }
+  .hero img { border-radius: 0; aspect-ratio: 16 / 9; }
   .hero figcaption { padding: 0 16px; }
   .head { padding: 0 16px; margin-top: 18px; }
   .ticket { grid-template-columns: minmax(0, 1fr); }
