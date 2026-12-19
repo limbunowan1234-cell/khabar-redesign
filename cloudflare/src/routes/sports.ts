@@ -313,6 +313,7 @@ sports.delete('/admin/tournaments/:id', async (c) => {
     db.prepare('DELETE FROM sports_matches WHERE tournament_id = ?').bind(id),
     db.prepare('DELETE FROM sports_players WHERE team_id IN (SELECT id FROM sports_teams WHERE tournament_id = ?)').bind(id),
     db.prepare('DELETE FROM sports_teams WHERE tournament_id = ?').bind(id),
+    db.prepare('DELETE FROM sports_live_links WHERE tournament_id = ?').bind(id),
     db.prepare('DELETE FROM sports_tournaments WHERE id = ?').bind(id),
   ]);
   return c.json({ ok: true });
@@ -574,6 +575,180 @@ sports.delete('/admin/matches/:id/lineups/:teamId', async (c) => {
   const u = await staff(c); if (u instanceof Response) return u;
   await c.env.DB.prepare('DELETE FROM sports_lineups WHERE match_id = ? AND team_id = ?').bind(c.req.param('id'), c.req.param('teamId')).run();
   return c.json({ ok: true });
+});
+
+// --- Secret live-scoring link ---
+// Staff make one link per tournament. Anyone with it (no login) can log goals
+// and the Man of the Match at /sports/live/<token>. Making a new link replaces
+// the old one; turning it off stops it working.
+const newToken = () => b64u(crypto.getRandomValues(new Uint8Array(24)));
+
+sports.get('/admin/tournaments/:id/live-link', async (c) => {
+  const u = await staff(c); if (u instanceof Response) return u;
+  const t = await loadTournament(c.env.DB, c.req.param('id'));
+  if (!t) return c.json({ error: 'Tournament not found.' }, 404);
+  const row = await c.env.DB.prepare('SELECT token, created_by, created_at FROM sports_live_links WHERE tournament_id = ?').bind(t.id).first<any>();
+  return c.json({ token: row?.token ?? null, createdBy: row?.created_by ?? null, createdAt: row?.created_at ?? null });
+});
+
+// POST makes the link, or replaces it with a fresh one (the old link stops working).
+sports.post('/admin/tournaments/:id/live-link', async (c) => {
+  const u = await staff(c); if (u instanceof Response) return u;
+  const t = await loadTournament(c.env.DB, c.req.param('id'));
+  if (!t) return c.json({ error: 'Tournament not found.' }, 404);
+  const token = newToken();
+  await c.env.DB.prepare(
+    `INSERT INTO sports_live_links (tournament_id, token, created_by, created_at) VALUES (?, ?, ?, datetime('now'))
+     ON CONFLICT (tournament_id) DO UPDATE SET token = excluded.token, created_by = excluded.created_by, created_at = excluded.created_at`,
+  ).bind(t.id, token, u.name || u.email).run();
+  return c.json({ token });
+});
+
+sports.delete('/admin/tournaments/:id/live-link', async (c) => {
+  const u = await staff(c); if (u instanceof Response) return u;
+  await c.env.DB.prepare('DELETE FROM sports_live_links WHERE tournament_id = ?').bind(c.req.param('id')).run();
+  return c.json({ ok: true });
+});
+
+// ---------- Live link routes (no login: the token is the key) ----------
+
+const LIVE_UNDO_HOURS = 3;     // how long a logged goal can be undone from the link
+const LIVE_MAX_WRITES = 40;    // writes per IP per 10 minutes
+const LIVE_MAX_GOALS = 40;     // sanity cap on one side's score
+
+async function liveTournament(c: any): Promise<any | Response> {
+  const token = c.req.param('token') || '';
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return c.json({ error: 'This link is not active.' }, 404);
+  const t = await c.env.DB.prepare('SELECT t.* FROM sports_live_links l JOIN sports_tournaments t ON t.id = l.tournament_id WHERE l.token = ?').bind(token).first() as any;
+  if (!t) return c.json({ error: 'This link is not active. Ask the sports desk for the new one.' }, 404);
+  return t;
+}
+
+// Counts a write for this IP; returns a 429 response once over the limit.
+async function liveThrottle(c: any): Promise<Response | null> {
+  const ip = b64u(await crypto.subtle.digest('SHA-256', enc.encode((c.req.header('cf-connecting-ip') || 'unknown') + '|sports-live|' + c.env.AUTH_JWT_SECRET)));
+  const slot = new Date(Math.floor(Date.now() / 600_000) * 600_000).toISOString();
+  const row = await c.env.DB.prepare('SELECT count FROM sports_live_tries WHERE ip_hash = ? AND slot = ?').bind(ip, slot).first() as { count: number } | null;
+  if ((row?.count ?? 0) >= LIVE_MAX_WRITES) return c.json({ error: 'Too many updates from this phone. Wait a few minutes.' }, 429);
+  await c.env.DB.batch([
+    c.env.DB.prepare('INSERT INTO sports_live_tries (ip_hash, slot, count) VALUES (?, ?, 1) ON CONFLICT (ip_hash, slot) DO UPDATE SET count = count + 1').bind(ip, slot),
+    c.env.DB.prepare('DELETE FROM sports_live_tries WHERE slot < ?').bind(new Date(Date.now() - 86_400_000).toISOString()),
+  ]);
+  return null;
+}
+
+const liveEventJson = (r: any) => ({ ...eventJson(r), viaLink: !!r.added_by });
+
+// GET /live/:token -> everything the scorer page needs
+sports.get('/live/:token', async (c) => {
+  const t = await liveTournament(c); if (t instanceof Response) return t;
+  const db = c.env.DB;
+  const [teams, players, matches, events] = await db.batch([
+    db.prepare('SELECT * FROM sports_teams WHERE tournament_id = ? ORDER BY name').bind(t.id),
+    db.prepare('SELECT p.* FROM sports_players p JOIN sports_teams tm ON tm.id = p.team_id WHERE tm.tournament_id = ? ORDER BY p.number IS NULL, p.number, p.name').bind(t.id),
+    db.prepare('SELECT * FROM sports_matches WHERE tournament_id = ? ORDER BY match_no').bind(t.id),
+    db.prepare('SELECT e.* FROM sports_match_events e JOIN sports_matches m ON m.id = e.match_id WHERE m.tournament_id = ? ORDER BY e.minute IS NULL, e.minute, e.created_at').bind(t.id),
+  ]);
+  c.header('Cache-Control', 'no-store');
+  return c.json({
+    tournament: { name: t.name, slug: t.slug, teamSize: t.team_size, venue: t.venue },
+    undoHours: LIVE_UNDO_HOURS,
+    teams: (teams.results || []).map(teamJson),
+    players: (players.results || []).map(playerJson),
+    matches: (matches.results || []).map(matchJson),
+    events: (events.results || []).map(liveEventJson),
+  });
+});
+
+async function liveMatch(c: any, t: any): Promise<any | Response> {
+  const m = await c.env.DB.prepare('SELECT * FROM sports_matches WHERE tournament_id = ? AND match_no = ?').bind(t.id, Number(c.req.param('no'))).first() as any;
+  if (!m) return c.json({ error: 'Match not found.' }, 404);
+  if (!m.home_team_id || !m.away_team_id) return c.json({ error: 'The teams for this match are not set yet.' }, 400);
+  if (m.status === 'cancelled' || m.status === 'postponed') return c.json({ error: 'This match is ' + m.status + '.' }, 400);
+  return m;
+}
+
+// Picks a squad player if given, else a typed name.
+async function livePlayer(c: any, teamId: string, body: any): Promise<{ id: string | null; name: string } | string> {
+  if (body.playerId) {
+    const p = await c.env.DB.prepare('SELECT id, name FROM sports_players WHERE id = ? AND team_id = ?').bind(body.playerId, teamId).first() as any;
+    if (!p) return 'That player is not in this team.';
+    return { id: p.id, name: p.name };
+  }
+  const name = cleanName(body.playerName);
+  if (name.length < 2) return 'Type the player\'s name.';
+  return { id: null, name };
+}
+
+// POST /live/:token/matches/:no/goals {teamId, playerId|playerName, minute?, kind?, by}
+sports.post('/live/:token/matches/:no/goals', async (c) => {
+  const t = await liveTournament(c); if (t instanceof Response) return t;
+  const m = await liveMatch(c, t); if (m instanceof Response) return m;
+  const body = await c.req.json().catch(() => ({}));
+  const by = cleanName(body.by);
+  if (by.length < 2) return c.json({ error: 'Type your name first, so we know who logged this.' }, 400);
+  const kind = body.kind || 'goal';
+  if (!GOAL_KINDS.includes(kind)) return c.json({ error: 'Kind must be goal, penalty or own_goal.' }, 400);
+  if (body.teamId !== m.home_team_id && body.teamId !== m.away_team_id) return c.json({ error: 'Pick one of the two teams in this match.' }, 400);
+  if (m.status === 'ft') return c.json({ error: 'This match has finished. Ask the sports desk to correct it.' }, 400);
+  const minute = optInt(body.minute ?? null, 0, 150); // the minute is optional
+  if (minute === undefined) return c.json({ error: 'Minute must be 0 to 150.' }, 400);
+  const p = await livePlayer(c, body.teamId, body); if (typeof p === 'string') return c.json({ error: p }, 400);
+  const d = scoreDelta(m, body.teamId, kind)!;
+  if ((m[d.col] ?? 0) >= LIVE_MAX_GOALS) return c.json({ error: 'That score looks too high. Ask the sports desk.' }, 400);
+  const limited = await liveThrottle(c); if (limited) return limited;
+
+  const id = uid();
+  await c.env.DB.batch([
+    c.env.DB.prepare('INSERT INTO sports_match_events (id, match_id, team_id, player_id, player_name, kind, minute, added_by) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(id, m.id, body.teamId, p.id, p.name, kind, minute, by),
+    // The first goal puts the match live; the other side's score starts at 0.
+    c.env.DB.prepare(`UPDATE sports_matches SET
+        home_score = COALESCE(home_score, 0) + ?, away_score = COALESCE(away_score, 0) + ?,
+        status = CASE WHEN status = 'scheduled' THEN 'live' ELSE status END,
+        updated_by = ?, updated_at = datetime('now') WHERE id = ?`).bind(d.col === 'home_score' ? 1 : 0, d.col === 'away_score' ? 1 : 0, by + ' (live link)', m.id),
+  ]);
+  const match = await c.env.DB.prepare('SELECT * FROM sports_matches WHERE id = ?').bind(m.id).first();
+  return c.json({ event: liveEventJson(await c.env.DB.prepare('SELECT * FROM sports_match_events WHERE id = ?').bind(id).first()), match: matchJson(match) }, 201);
+});
+
+// DELETE /live/:token/events/:id -> undo a goal logged through the link (recent ones only)
+sports.delete('/live/:token/events/:id', async (c) => {
+  const t = await liveTournament(c); if (t instanceof Response) return t;
+  const ev = await c.env.DB.prepare(
+    `SELECT e.* FROM sports_match_events e JOIN sports_matches m ON m.id = e.match_id
+     WHERE e.id = ? AND m.tournament_id = ? AND e.added_by IS NOT NULL AND e.created_at > datetime('now', ?)`,
+  ).bind(c.req.param('id'), t.id, `-${LIVE_UNDO_HOURS} hours`).first<any>();
+  if (!ev) return c.json({ error: 'That goal can no longer be undone here. Ask the sports desk.' }, 404);
+  const limited = await liveThrottle(c); if (limited) return limited;
+  const m = await c.env.DB.prepare('SELECT * FROM sports_matches WHERE id = ?').bind(ev.match_id).first<any>();
+  const stmts = [c.env.DB.prepare('DELETE FROM sports_match_events WHERE id = ?').bind(ev.id)];
+  const d = m && scoreDelta(m, ev.team_id, ev.kind);
+  if (d) stmts.push(c.env.DB.prepare(`UPDATE sports_matches SET ${d.col} = MAX(COALESCE(${d.col}, 0) - 1, 0), updated_at = datetime('now') WHERE id = ?`).bind(m.id));
+  await c.env.DB.batch(stmts);
+  const match = await c.env.DB.prepare('SELECT * FROM sports_matches WHERE id = ?').bind(ev.match_id).first();
+  return c.json({ ok: true, match: match ? matchJson(match) : null });
+});
+
+// POST /live/:token/matches/:no/potm {teamId, playerId|playerName, by}
+// Naming the Man of the Match also marks the match full time.
+sports.post('/live/:token/matches/:no/potm', async (c) => {
+  const t = await liveTournament(c); if (t instanceof Response) return t;
+  const m = await liveMatch(c, t); if (m instanceof Response) return m;
+  const body = await c.req.json().catch(() => ({}));
+  const by = cleanName(body.by);
+  if (by.length < 2) return c.json({ error: 'Type your name first, so we know who logged this.' }, 400);
+  if (body.teamId !== m.home_team_id && body.teamId !== m.away_team_id) return c.json({ error: 'Pick the team this player plays for.' }, 400);
+  const p = await livePlayer(c, body.teamId, body); if (typeof p === 'string') return c.json({ error: p }, 400);
+  const limited = await liveThrottle(c); if (limited) return limited;
+  await c.env.DB.prepare(
+    `UPDATE sports_matches SET potm_player_id = ?, potm_name = ?,
+       home_score = COALESCE(home_score, 0), away_score = COALESCE(away_score, 0),
+       status = CASE WHEN status IN ('scheduled', 'live') THEN 'ft' ELSE status END,
+       updated_by = ?, updated_at = datetime('now') WHERE id = ?`,
+  ).bind(p.id, p.name, by + ' (live link)', m.id).run();
+  const match = await c.env.DB.prepare('SELECT * FROM sports_matches WHERE id = ?').bind(m.id).first();
+  return c.json({ match: matchJson(match) });
 });
 
 // =====================================================================

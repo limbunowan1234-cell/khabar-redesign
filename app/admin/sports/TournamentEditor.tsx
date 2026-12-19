@@ -8,6 +8,61 @@ import MatchEditor from './MatchEditor';
 
 type Tab = 'matches' | 'teams' | 'details';
 
+// The secret link for logging goals and Man of the Match from the ground,
+// no login needed. Making a new one replaces (and kills) the old one.
+function LiveLink({ tournamentId }: { tournamentId: string }) {
+  const [token, setToken] = useState<string | null | undefined>(undefined);
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api(`/admin/tournaments/${tournamentId}/live-link`).then((r) => setToken(r.token)).catch((x) => { setErr(x.message); setToken(null); });
+  }, [tournamentId]);
+  const url = token ? `${window.location.origin}/sports/live/${token}` : '';
+
+  async function make(replacing: boolean) {
+    if (replacing && !window.confirm('Make a new link? The old link stops working straight away, so anyone using it will need the new one.')) return;
+    setBusy(true); setErr(''); setMsg('');
+    try { const r = await api(`/admin/tournaments/${tournamentId}/live-link`, 'POST'); setToken(r.token); setMsg(replacing ? 'New link made. The old one no longer works.' : 'Link made. Copy it and share it.'); }
+    catch (x: any) { setErr(x.message); }
+    setBusy(false);
+  }
+  async function turnOff() {
+    if (!window.confirm('Turn the live link off? Nobody can log goals with it until you make a new one.')) return;
+    setBusy(true); setErr(''); setMsg('');
+    try { await api(`/admin/tournaments/${tournamentId}/live-link`, 'DELETE'); setToken(null); setMsg('Link turned off.'); }
+    catch (x: any) { setErr(x.message); }
+    setBusy(false);
+  }
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); setMsg('Link copied.'); }
+    catch { setMsg('Press and hold the link above to copy it.'); }
+  }
+
+  return (
+    <div className={s.panel} style={{ marginBottom: 12 }}>
+      <b>Live scoring link</b>
+      <p className={s.small} style={{ margin: '4px 0 10px' }}>A secret link for people at the ground. Anyone who has it can log goals and the Man of the Match from their phone, with no login. Share it only with people you trust, and make a new one if it spreads further than you meant.</p>
+      {token === undefined ? <p className={s.small}>Loading…</p> : token ? (
+        <>
+          <input className={s.input} readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Live scoring link" />
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+            <button type="button" className={`${s.btn} ${s.btnRed}`} onClick={copy}>Copy link</button>
+            <a className={`${s.btn} ${s.btnGhost}`} style={{ textDecoration: 'none' }} target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent('Log goals and Man of the Match here: ' + url)}`}>Send on WhatsApp</a>
+            <a className={`${s.btn} ${s.btnGhost}`} style={{ textDecoration: 'none' }} target="_blank" rel="noopener noreferrer" href={url}>Open</a>
+            <button type="button" className={`${s.btn} ${s.btnGhost}`} disabled={busy} onClick={() => make(true)}>Make a new link</button>
+            <button type="button" className={`${s.btn} ${s.btnGhost}`} disabled={busy} onClick={turnOff}>Turn off</button>
+          </div>
+        </>
+      ) : (
+        <button type="button" className={`${s.btn} ${s.btnRed}`} disabled={busy} onClick={() => make(false)}>Make the live link</button>
+      )}
+      {msg && <p className={s.small} style={{ margin: '8px 0 0', color: '#86efac' }}>{msg}</p>}
+      {err && <p className={s.small} style={{ margin: '8px 0 0', color: '#fecaca' }}>{err}</p>}
+    </div>
+  );
+}
+
 export function PhotoPick({ value, onChange, round = true, label = 'Photo', wide = false }: { value: string | null; onChange: (key: string | null) => void; round?: boolean; label?: string; wide?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -197,6 +252,7 @@ export default function TournamentEditor({ id, siteAdmin, onBack }: { id: string
       {tab === 'matches' && (
         <>
           {d.teams.length < 2 && <p className={s.notice} style={{ marginBottom: 12 }}>Add the teams first (Teams & squads tab), then the fixtures. You can still add a match with labels like "Winner M1".</p>}
+          <LiveLink tournamentId={t.id} />
           <div style={{ marginBottom: 12 }}><button type="button" className={`${s.btn} ${s.btnRed}`} onClick={() => setAdding(!adding)}>{adding ? 'Close' : '+ Add match'}</button></div>
           {adding && <NewMatch d={d} onDone={() => { setAdding(false); load(); }} />}
           <div className={s.list}>
