@@ -11,6 +11,8 @@
 export function stripMarkdown(text: string): string {
   if (!text) return '';
   return text
+    // The [[nepali]] ... [[/nepali]] summary box stays out of previews.
+    .replace(/^\s*\[\[nepali\]\]\s*$[\s\S]*?^\s*\[\[\/nepali\]\]\s*$/gim, '')
     .split('\n')
     .filter((line) => !line.trim().startsWith('|')) // whole table rows, not just the pipes
     .map((line) => line.trim().replace(/^#{1,6}\s+/, '').replace(/^>+\s*/, ''))

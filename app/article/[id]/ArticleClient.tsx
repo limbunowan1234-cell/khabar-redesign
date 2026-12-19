@@ -206,6 +206,32 @@ function renderContent(content: string, isDarkMode: boolean, supportingImages?: 
       continue;
     }
 
+    // Nepali summary box: lines between [[nepali]] and [[/nepali]], each on
+    // its own line. Rendered upright in Noto Sans Devanagari (the > quote
+    // style is italic Georgia, which garbles Devanagari). Without a closing
+    // marker the opening line is skipped and the text renders as normal
+    // paragraphs, so a typo never swallows the rest of the article.
+    if (/^\[\[nepali\]\]$/i.test(trimmed)) {
+      let end = i + 1;
+      while (end < lines.length && !/^\[\[\/nepali\]\]$/i.test(lines[end].trim())) end++;
+      if (end < lines.length) {
+        const body = lines.slice(i + 1, end).map((l) => l.trim());
+        output.push(
+          <aside key={'ne' + i} lang="ne" aria-label="नेपालीमा छोटकरीमा" style={{ margin: '28px 0', padding: '16px 18px', borderLeft: '4px solid #c41e3a', borderRadius: '8px', background: isDarkMode ? 'rgba(196, 30, 58, 0.12)' : '#fbf1f2', fontFamily: 'var(--font-noto-sans-dev), "Noto Sans Devanagari", sans-serif', fontStyle: 'normal' }}>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#c41e3a', marginBottom: '8px' }}>नेपालीमा छोटकरीमा</div>
+            {body.map((l, j) => (
+              <p key={j} style={{ margin: j === body.length - 1 ? 0 : '0 0 10px', fontSize: 'clamp(16px, 4.3vw, 18px)', lineHeight: 1.75, color: isDarkMode ? '#eee' : '#222' }}>{renderInline(l)}</p>
+            ))}
+          </aside>
+        );
+        i = end + 1;
+        maybeInsertImage('ne' + i);
+        continue;
+      }
+      i++;
+      continue;
+    }
+
     // Table: a run of consecutive lines that each start with "|".
     if (trimmed.startsWith('|')) {
       const tableLines: string[] = [];
