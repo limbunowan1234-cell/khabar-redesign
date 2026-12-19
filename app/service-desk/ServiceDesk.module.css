@@ -1,0 +1,82 @@
+.hero { background: linear-gradient(135deg, #0c162c 0%, #1f2d3d 100%); color: #fff; }
+.heroInner { max-width: 1180px; margin: 0 auto; padding: 40px 16px 44px; }
+.eyebrow { margin: 0 0 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-accent); }
+.h1 { margin: 0; font-family: var(--font-serif); font-size: clamp(1.9rem, 1.1rem + 3.6vw, 3rem); line-height: 1.1; text-wrap: balance; }
+.h1 span { display: block; margin-top: 6px; font-size: 0.55em; color: #e8be6e; font-family: var(--font-sans); font-weight: 700; }
+.lead { margin: 14px 0 0; max-width: 640px; font-size: 15px; line-height: 1.55; color: rgba(255, 255, 255, 0.9); }
+
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px 40px; }
+
+/* Emergency strip */
+.sos { margin-top: 22px; padding: 16px; border-radius: 12px; background: #fff4f4; border: 1px solid #f2c6c6; }
+.sosHead { margin: 0 0 12px; font-size: 15px; font-weight: 800; color: #b3122b; }
+.sosHead span { margin-left: 6px; font-weight: 700; }
+.sosGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.sosBtn { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 10px; background: #c41e3a; color: #fff; text-decoration: none; min-height: 64px; justify-content: center; }
+.sosBtn b { font-size: 22px; line-height: 1.1; letter-spacing: 0.02em; white-space: nowrap; }
+.sosBtn b.sosLong { font-size: 17px; letter-spacing: 0; }
+.sosBtn span { font-size: 12.5px; line-height: 1.3; opacity: 0.95; }
+.sosBtn:hover { background: #a3172f; }
+.sosBtn:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+
+/* Area tabs */
+.areas { display: flex; gap: 8px; margin: 22px 0 0; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.areas button { flex: 0 0 auto; background: var(--color-bg); color: var(--ink); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 16px; font: 700 14px var(--font-sans); cursor: pointer; }
+.areas button:hover { border-color: var(--ink); }
+.areas button.on { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.areas button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* Toolbar */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 6px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { background: var(--color-bg); color: var(--ink); border: 1px solid var(--rule); border-radius: 999px; padding: 8px 14px; font: 600 13px var(--font-sans); cursor: pointer; }
+.chips button span { margin-left: 4px; font-size: 12px; color: var(--color-text-muted); }
+.chips button:hover { border-color: var(--ink); }
+.chips button:disabled { opacity: 0.45; cursor: default; }
+.chips button.chipOn { background: var(--ink); color: var(--color-bg); border-color: var(--ink); }
+.chips button.chipOn span { color: inherit; opacity: 0.8; }
+.chips button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.search { flex: 1 1 260px; max-width: 380px; }
+.search input { width: 100%; height: 42px; border: 1px solid var(--rule); border-radius: 10px; background: var(--color-bg); color: var(--ink); padding: 0 14px; font: 500 15px var(--font-sans); }
+.search input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+
+.count { margin: 12px 0 14px; font-size: 14px; color: var(--color-text-muted); }
+.empty { padding: 30px 0; color: var(--color-text-muted); }
+
+/* Cards */
+.list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.card { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border: 1px solid var(--rule); border-radius: 12px; background: var(--color-bg); min-width: 0; }
+.cardCat { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
+.cardCat span { margin-left: 4px; letter-spacing: 0; text-transform: none; font-weight: 700; }
+.cardCat[data-cat='emergency'] { color: #b3122b; }
+.cardCat[data-cat='health'] { color: #1f7a3d; }
+.cardCat[data-cat='permits'] { color: #8a5a00; }
+.cardCat[data-cat='schemes'] { color: #5b3fa8; }
+.cardCat[data-cat='offices'] { color: #1f4f8a; }
+.cardName { margin: 0; font-family: var(--font-serif); font-size: 1.2rem; line-height: 1.25; color: var(--ink); }
+.cardNe { margin: 0; font-size: 14px; font-weight: 700; color: var(--color-text-muted); }
+.cardSummary { margin: 2px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--color-text); }
+.details { margin: 2px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.5; color: var(--color-text); }
+.details li + li { margin-top: 3px; }
+.phones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.call { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px; background: var(--color-primary); color: #fff; text-decoration: none; font: 700 15px var(--font-sans); }
+.call small { font-weight: 600; opacity: 0.85; }
+.call:hover { filter: brightness(1.08); }
+.call:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.meta { margin: 8px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; font-size: 13.5px; line-height: 1.45; }
+.meta dt { font-weight: 700; color: var(--color-text-muted); }
+.meta dd { margin: 0; color: var(--color-text); overflow-wrap: anywhere; }
+.meta a, .source a { color: var(--color-primary); }
+.source { margin: auto 0 0; padding-top: 10px; border-top: 1px dashed var(--rule); font-size: 12px; color: var(--color-text-muted); }
+.stale { color: #b3122b; font-weight: 700; }
+
+.note { margin-top: 32px; padding: 18px 20px; border-radius: 12px; background: var(--panel-bg); font-size: 14px; line-height: 1.6; }
+.note h2 { margin: 0 0 6px; font-family: var(--font-serif); font-size: 1.15rem; color: var(--ink); }
+.note p { margin: 0 0 8px; }
+.note a { color: var(--color-primary); font-weight: 700; }
+
+@media (max-width: 600px) {
+  .list { grid-template-columns: 1fr; }
+  .sosGrid { grid-template-columns: repeat(2, 1fr); }
+  .search { max-width: none; }
+}

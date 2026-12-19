@@ -37,6 +37,7 @@ export default function SiteFooter({ isDarkMode }: { isDarkMode?: boolean }) {
                 <a key={t.slug} href={'/topic/' + t.slug} style={linkStyle}>{t.name}</a>
               ))}
               <a href="/sports" style={linkStyle}>Local Sports</a>
+              <a href="/service-desk" style={linkStyle}>Hills Service Desk</a>
             </div>
           </div>
           <div style={{ flex: '1 1 140px' }}>

@@ -1,0 +1,529 @@
+{
+  "checked": "2026-12-19",
+  "services": [
+    {
+      "id": "police-100",
+      "name": "Police",
+      "short": "Police",
+      "nameNe": "प्रहरी",
+      "category": "emergency",
+      "regions": [
+        "darjeeling",
+        "kurseong",
+        "mirik",
+        "siliguri",
+        "kalimpong"
+      ],
+      "summary": "Call the police in an emergency.",
+      "phones": [
+        {
+          "number": "100"
+        }
+      ],
+      "pin": true,
+      "sourceUrl": "https://darjeeling.gov.in/helpline/",
+      "sourceLabel": "Darjeeling and Kalimpong district websites",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "ambulance-102-108",
+      "name": "Ambulance",
+      "short": "Ambulance (Kalimpong)",
+      "nameNe": "एम्बुलेन्स",
+      "category": "emergency",
+      "regions": [
+        "kalimpong"
+      ],
+      "summary": "Ambulance numbers listed by the Kalimpong district administration.",
+      "phones": [
+        {
+          "number": "102"
+        },
+        {
+          "number": "108"
+        }
+      ],
+      "pin": true,
+      "sourceUrl": "https://kalimpong.gov.in/",
+      "sourceLabel": "Kalimpong district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "child-helpline-1098",
+      "name": "Child Helpline",
+      "short": "Child Helpline",
+      "nameNe": "बाल हेल्पलाइन",
+      "category": "emergency",
+      "regions": [
+        "darjeeling",
+        "kurseong",
+        "mirik",
+        "siliguri",
+        "kalimpong"
+      ],
+      "summary": "Helpline for children in need of care or protection.",
+      "phones": [
+        {
+          "number": "1098"
+        }
+      ],
+      "pin": true,
+      "sourceUrl": "https://darjeeling.gov.in/helpline/",
+      "sourceLabel": "Darjeeling and Kalimpong district websites",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "women-helpline-1091",
+      "name": "Women Helpline",
+      "short": "Women Helpline",
+      "nameNe": "महिला हेल्पलाइन",
+      "category": "emergency",
+      "regions": [
+        "darjeeling",
+        "kurseong",
+        "mirik",
+        "siliguri",
+        "kalimpong"
+      ],
+      "summary": "Helpline for women in distress.",
+      "phones": [
+        {
+          "number": "1091"
+        }
+      ],
+      "pin": true,
+      "sourceUrl": "https://darjeeling.gov.in/helpline/",
+      "sourceLabel": "Darjeeling and Kalimpong district websites",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "crime-stopper-1090",
+      "name": "Crime Stopper",
+      "category": "emergency",
+      "regions": [
+        "darjeeling",
+        "kurseong",
+        "mirik",
+        "siliguri"
+      ],
+      "summary": "Crime Stopper number listed on the Darjeeling district helpline page.",
+      "phones": [
+        {
+          "number": "1090"
+        }
+      ],
+      "sourceUrl": "https://darjeeling.gov.in/helpline/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "darjeeling-relief-control-room",
+      "name": "District Relief and Disaster Management Control Room, Darjeeling",
+      "short": "Disaster control room, Darjeeling",
+      "nameNe": "जिल्ला राहत तथा विपद् नियन्त्रण कक्ष",
+      "category": "emergency",
+      "regions": [
+        "darjeeling",
+        "kurseong",
+        "mirik",
+        "siliguri"
+      ],
+      "summary": "The Darjeeling district control room for relief and disasters such as landslides.",
+      "phones": [
+        {
+          "number": "0354-2255749"
+        },
+        {
+          "number": "0354-2254305"
+        }
+      ],
+      "pin": true,
+      "sourceUrl": "https://darjeeling.gov.in/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "darjeeling-police-control-room",
+      "name": "District Police Control Room, Darjeeling",
+      "category": "emergency",
+      "regions": [
+        "darjeeling",
+        "kurseong",
+        "mirik"
+      ],
+      "summary": "Darjeeling district police control room.",
+      "phones": [
+        {
+          "number": "0354-2252057"
+        },
+        {
+          "number": "9147889078"
+        }
+      ],
+      "sourceUrl": "https://darjeeling.gov.in/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "darjeeling-fire-service",
+      "name": "Fire Service, Darjeeling Sadar",
+      "short": "Fire, Darjeeling Sadar",
+      "nameNe": "दमकल सेवा",
+      "category": "emergency",
+      "regions": [
+        "darjeeling"
+      ],
+      "summary": "Fire station for Darjeeling Sadar.",
+      "phones": [
+        {
+          "number": "0354-2259333"
+        }
+      ],
+      "pin": true,
+      "sourceUrl": "https://darjeeling.gov.in/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "wb-control-room-nabanna",
+      "name": "State Control Room, Nabanna (West Bengal)",
+      "category": "emergency",
+      "regions": [
+        "darjeeling",
+        "kurseong",
+        "mirik",
+        "siliguri",
+        "kalimpong"
+      ],
+      "summary": "West Bengal government's state control room at Nabanna, as listed by the Darjeeling district administration.",
+      "phones": [
+        {
+          "number": "1070"
+        },
+        {
+          "number": "033-22143526"
+        }
+      ],
+      "sourceUrl": "https://darjeeling.gov.in/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "darjeeling-district-hospital",
+      "name": "Darjeeling District Hospital (Sadar Hospital)",
+      "nameNe": "दार्जिलिङ जिल्ला अस्पताल",
+      "category": "health",
+      "regions": [
+        "darjeeling"
+      ],
+      "summary": "The government district hospital in Darjeeling town.",
+      "address": "20 Bazar Cart Road, Eden Complex, beside Sadar Police Station, Darjeeling 734101",
+      "phones": [
+        {
+          "number": "0354-2256790"
+        }
+      ],
+      "mapQuery": "Darjeeling District Hospital Sadar Hospital",
+      "sourceUrl": "https://darjeeling.gov.in/public-utility-category/hospitals/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "kurseong-sdh",
+      "name": "Kurseong Sub-Divisional Hospital",
+      "nameNe": "खर्साङ उपमण्डलीय अस्पताल",
+      "category": "health",
+      "regions": [
+        "kurseong"
+      ],
+      "summary": "The government sub-divisional hospital in Kurseong.",
+      "address": "P.B. Road, Kurseong 734203",
+      "phones": [
+        {
+          "number": "8927315151"
+        }
+      ],
+      "mapQuery": "Kurseong Sub Divisional Hospital",
+      "sourceUrl": "https://darjeeling.gov.in/public-utility-category/hospitals/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "kalimpong-district-hospital",
+      "name": "Kalimpong District Hospital",
+      "nameNe": "कालिम्पोङ जिल्ला अस्पताल",
+      "category": "health",
+      "regions": [
+        "kalimpong"
+      ],
+      "summary": "The government district hospital in Kalimpong. The district website lists its address but no phone number.",
+      "address": "K.D. Pradhan Road, Kalimpong 734301",
+      "mapQuery": "Kalimpong District Hospital",
+      "sourceUrl": "https://kalimpong.gov.in/public-utility-category/hospitals/",
+      "sourceLabel": "Kalimpong district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "sikkim-pap-rap-foreigners",
+      "name": "Sikkim permits for foreign nationals (PAP/RAP)",
+      "category": "permits",
+      "regions": [
+        "sikkim"
+      ],
+      "summary": "Parts of Sikkim are restricted areas. Foreign nationals apply for a Protected Area Permit or Restricted Area Permit online through the e-FRRO portal. Permits are issued electronically only.",
+      "details": [
+        "Apply at least 15 days ahead if you already live in India.",
+        "If travelling from abroad, get approvals at least 30 days before your visit.",
+        "No physical permits are issued."
+      ],
+      "website": "https://indianfrro.gov.in/efrro/home",
+      "sourceUrl": "https://www.eoibogota.gov.in/page/issuance-of-pap-rap-through-e-frro-portal/",
+      "sourceLabel": "Embassy of India (gov.in)",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "wb-tourism-control-room",
+      "name": "West Bengal Tourism Control Room",
+      "category": "permits",
+      "regions": [
+        "darjeeling",
+        "kurseong",
+        "mirik",
+        "siliguri",
+        "kalimpong"
+      ],
+      "summary": "West Bengal tourism department's control room for travellers.",
+      "phones": [
+        {
+          "number": "1800-212-1655",
+          "label": "Toll-free"
+        },
+        {
+          "number": "+91 90518 88171"
+        }
+      ],
+      "sourceUrl": "https://darjeeling.gov.in/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "kalimpong-tourism",
+      "name": "Kalimpong Tourism helpline",
+      "category": "permits",
+      "regions": [
+        "kalimpong"
+      ],
+      "summary": "Tourism helpline listed by the Kalimpong district administration.",
+      "phones": [
+        {
+          "number": "03552-256353"
+        },
+        {
+          "number": "8617542776"
+        }
+      ],
+      "sourceUrl": "https://kalimpong.gov.in/",
+      "sourceLabel": "Kalimpong district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "kanyashree",
+      "name": "Kanyashree Prakalpa",
+      "nameNe": "कन्याश्री",
+      "category": "schemes",
+      "regions": [
+        "darjeeling",
+        "kurseong",
+        "mirik",
+        "siliguri",
+        "kalimpong"
+      ],
+      "summary": "West Bengal scheme for girls aged 13 to 18 from economically backward families.",
+      "details": [
+        "Annual scholarship of ₹1,000 for unmarried girls studying in Class VIII or above.",
+        "One-time grant of ₹25,000 after turning 18, if unmarried and still studying or in occupational training.",
+        "One-time registration: the K1 form is available at all schools and colleges registered on the Kanyashree portal."
+      ],
+      "website": "https://wbkanyashree.gov.in/",
+      "sourceUrl": "https://darjeeling.gov.in/kanyashree/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "aadhaar",
+      "name": "Aadhaar enrolment and update",
+      "nameNe": "आधार",
+      "category": "schemes",
+      "regions": [
+        "all"
+      ],
+      "summary": "Find your nearest Aadhaar Seva Kendra for services that must be done in person, such as biometric updates.",
+      "details": [
+        "Address update fee: ₹75.",
+        "Mandatory biometric update is free for children aged 5 to 17 until 30 September 2027.",
+        "Email: help@uidai.gov.in"
+      ],
+      "phones": [
+        {
+          "number": "1947",
+          "label": "Toll-free"
+        }
+      ],
+      "website": "https://bhuvan-app3.nrsc.gov.in/aadhaar/",
+      "sourceUrl": "https://uidai.gov.in/",
+      "sourceLabel": "UIDAI",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "darjeeling-shg-self-employment",
+      "name": "Self Help Group & Self Employment helpline",
+      "category": "schemes",
+      "regions": [
+        "darjeeling",
+        "kurseong",
+        "mirik",
+        "siliguri"
+      ],
+      "summary": "Helpline of the Self Help Group & Self Employment section, listed by the Darjeeling district administration.",
+      "phones": [
+        {
+          "number": "1800-3458247",
+          "label": "Toll-free"
+        }
+      ],
+      "sourceUrl": "https://darjeeling.gov.in/helpline/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "dm-office-darjeeling",
+      "name": "District Magistrate's Office, Darjeeling",
+      "nameNe": "जिल्ला मजिस्ट्रेटको कार्यालय, दार्जिलिङ",
+      "category": "offices",
+      "regions": [
+        "darjeeling"
+      ],
+      "summary": "Office of the District Magistrate. The district website lists the address but no general office phone number.",
+      "address": "Kutchery Building, Lebong Cart Road, Darjeeling 734101",
+      "website": "https://darjeeling.gov.in/",
+      "mapQuery": "District Magistrate Office Kutchery Building Darjeeling",
+      "sourceUrl": "https://darjeeling.gov.in/contact-us/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "dm-office-kalimpong",
+      "name": "District Magistrate's Office, Kalimpong",
+      "nameNe": "जिल्ला मजिस्ट्रेटको कार्यालय, कालिम्पोङ",
+      "category": "offices",
+      "regions": [
+        "kalimpong"
+      ],
+      "summary": "Office of the District Magistrate, near Kalimpong Municipality. The district website lists the address but no general office phone number.",
+      "address": "Near Kalimpong Municipality, PO + PS Kalimpong 734301",
+      "website": "https://kalimpong.gov.in/",
+      "mapQuery": "District Magistrate Office Kalimpong",
+      "sourceUrl": "https://kalimpong.gov.in/contact-us/",
+      "sourceLabel": "Kalimpong district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "sdo-siliguri",
+      "name": "Sub-Divisional Officer (SDO), Siliguri",
+      "category": "offices",
+      "regions": [
+        "siliguri"
+      ],
+      "summary": "SDO Siliguri helpline number listed by the Darjeeling district administration.",
+      "phones": [
+        {
+          "number": "7602999830"
+        }
+      ],
+      "sourceUrl": "https://darjeeling.gov.in/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "darjeeling-municipality",
+      "name": "Darjeeling Municipality",
+      "nameNe": "दार्जिलिङ नगरपालिका",
+      "category": "offices",
+      "regions": [
+        "darjeeling"
+      ],
+      "summary": "Municipal office for Darjeeling town.",
+      "address": "Laden La Road, Chowk Bazaar, Darjeeling 734101",
+      "phones": [
+        {
+          "number": "7001916336"
+        }
+      ],
+      "mapQuery": "Darjeeling Municipality Laden La Road",
+      "sourceUrl": "https://darjeeling.gov.in/public-utility-category/municipality/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "siliguri-municipal-corporation",
+      "name": "Siliguri Municipal Corporation",
+      "nameNe": "सिलिगुडी नगर निगम",
+      "category": "offices",
+      "regions": [
+        "siliguri"
+      ],
+      "summary": "Municipal corporation for Siliguri.",
+      "address": "Baghajatin Road, Ward 17, Subhas Pally, Siliguri 734001",
+      "phones": [
+        {
+          "number": "9434051764"
+        }
+      ],
+      "mapQuery": "Siliguri Municipal Corporation Baghajatin Road",
+      "sourceUrl": "https://darjeeling.gov.in/public-utility-category/municipality/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "kalimpong-municipality",
+      "name": "Kalimpong Municipality",
+      "nameNe": "कालिम्पोङ नगरपालिका",
+      "category": "offices",
+      "regions": [
+        "kalimpong"
+      ],
+      "summary": "The only municipality in Kalimpong district, established in 1945.",
+      "phones": [
+        {
+          "number": "03552-255223"
+        },
+        {
+          "number": "03552-255224"
+        }
+      ],
+      "email": "kalimpongmunicipality@gmail.com",
+      "mapQuery": "Kalimpong Municipality",
+      "sourceUrl": "https://kalimpong.gov.in/kalimpong-municipality/",
+      "sourceLabel": "Kalimpong district website",
+      "checked": "2026-12-19"
+    },
+    {
+      "id": "wbsedcl-darjeeling",
+      "name": "WBSEDCL Divisional Manager, Darjeeling (electricity)",
+      "nameNe": "बिजुली",
+      "category": "offices",
+      "regions": [
+        "darjeeling"
+      ],
+      "summary": "Divisional Manager of the state electricity distribution company, for power supply issues in Darjeeling.",
+      "phones": [
+        {
+          "number": "0354-2254900"
+        }
+      ],
+      "sourceUrl": "https://darjeeling.gov.in/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    }
+  ]
+}
