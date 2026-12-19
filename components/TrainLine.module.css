@@ -52,9 +52,10 @@
 
 .platform { margin-top: 14px; padding: 20px; border: 1px solid var(--rule); border-top: 6px solid #123a73; border-radius: 6px; background: var(--color-bg); }
 .platform[hidden] { display: none; }
-.platformGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; }
+.platformGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 20px; }
+@media (max-width: 1000px) { .platformGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .platformCard { display: flex; flex-direction: column; gap: 8px; color: var(--ink) !important; text-decoration: none; }
-.platformCard img, .noImg { width: 100%; height: 150px; object-fit: cover; border-radius: 4px; }
+.platformCard img, .noImg { width: 100%; aspect-ratio: 16 / 9; height: auto; object-fit: cover; border-radius: 4px; }
 .noImg { display: flex; align-items: center; justify-content: center; background: var(--panel-bg); font-size: 24px; font-weight: 700; color: var(--color-text-muted); }
 .platformCard small { font-family: var(--font-mono), monospace; font-size: 12px; color: var(--color-primary); }
 .platformCard strong { font-family: var(--font-slab), var(--font-noto-serif-dev), Georgia, serif; font-size: 17px; line-height: 1.32; font-weight: 600; }

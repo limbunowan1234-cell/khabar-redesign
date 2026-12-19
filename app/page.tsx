@@ -77,7 +77,7 @@ async function fetchBulletinVideos(): Promise<BulletinVideo[]> {
 async function fetchStationData(): Promise<StationData> {
   const entries = await Promise.all(STATIONS.map(async (s) => {
     try {
-      const res = await fetch(WORKER_URL + '/articles?district=' + encodeURIComponent(s.name) + '&limit=4', { next: { revalidate: 300 } });
+      const res = await fetch(WORKER_URL + '/articles?district=' + encodeURIComponent(s.name) + '&limit=8', { next: { revalidate: 300 } });
       if (!res.ok) return [s.name, { total: 0, stories: [] }] as const;
       const data = await res.json();
       const docs = data.documents || [];
