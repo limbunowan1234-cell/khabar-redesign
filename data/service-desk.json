@@ -249,6 +249,26 @@
       "checked": "2026-12-19"
     },
     {
+      "id": "siliguri-district-hospital",
+      "name": "Siliguri District Hospital",
+      "nameNe": "सिलगढी जिल्ला अस्पताल",
+      "category": "health",
+      "regions": [
+        "siliguri"
+      ],
+      "summary": "The government district hospital in Siliguri.",
+      "address": "Ward No. 17, Hakimpara, Kachari Road, near Siliguri Head Post Office, Siliguri 734001",
+      "phones": [
+        {
+          "number": "0353-2436526"
+        }
+      ],
+      "mapQuery": "Siliguri District Hospital Kachari Road",
+      "sourceUrl": "https://darjeeling.gov.in/public-utility-category/hospitals/page/2/",
+      "sourceLabel": "Darjeeling district website",
+      "checked": "2026-12-19"
+    },
+    {
       "id": "kalimpong-district-hospital",
       "name": "Kalimpong District Hospital",
       "nameNe": "कालिम्पोङ जिल्ला अस्पताल",
