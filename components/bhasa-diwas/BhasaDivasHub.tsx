@@ -29,7 +29,7 @@ const S = {
     background: 'white', color: '#b91c1c', padding: '8px 20px', borderRadius: '20px',
     fontWeight: 600, textDecoration: 'none', fontSize: '14px'
   },
-  hero: { position: 'relative' as const, backgroundImage: 'linear-gradient(105deg, rgba(30,10,10,0.88) 0%, rgba(60,15,15,0.6) 45%, rgba(60,15,15,0.25) 75%), url(/assets/bhasa-diwas-hero.png)', backgroundSize: 'cover', backgroundPosition: 'center', color: 'white', padding: '90px 20px', textAlign: 'left' as const, minHeight: '360px', display: 'flex', flexDirection: 'column' as const, justifyContent: 'center' },
+  hero: { position: 'relative' as const, backgroundImage: 'linear-gradient(105deg, rgba(30,10,10,0.88) 0%, rgba(60,15,15,0.6) 45%, rgba(60,15,15,0.25) 75%), url(/assets/bhasa-diwas-hero.jpg)', backgroundSize: 'cover', backgroundPosition: 'center', color: 'white', padding: '90px 20px', textAlign: 'left' as const, minHeight: '360px', display: 'flex', flexDirection: 'column' as const, justifyContent: 'center' },
   heroInner: { maxWidth: '650px', margin: '0 auto', width: '100%', padding: '0 24px' },
   heroTitle: { fontSize: '48px', fontWeight: 700, margin: '0 0 12px', fontFamily: 'Georgia, serif', textShadow: '0 2px 12px rgba(0,0,0,0.5)', letterSpacing: '0.5px' },
   heroSub: { fontSize: '18px', margin: '0 0 6px', opacity: 0.92, fontWeight: 300, letterSpacing: '2px', textTransform: 'uppercase' as const },

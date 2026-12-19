@@ -237,6 +237,21 @@ articles.get('/', async (c) => {
   const sql = `SELECT *${q.stats === '1' ? STATS_SELECT : ''} FROM articles WHERE ${pageWhere} ORDER BY ${sortSql} LIMIT ?`;
   const { results } = await c.env.DB.prepare(sql).bind(...pageParams, limit).all();
   const docs = (results || []).map((r: any) => toArticleJson(r, canSeeEmails(user, r)));
+  // Opt-in lighter payloads for list views that never show the full body:
+  //   fields=card -- content cut to an 800-char excerpt (enough for card
+  //                  previews and search) plus wordCount for "N min read";
+  //   fields=min  -- no content at all, plus wordCount (author stats,
+  //                  creator rankings). Without `fields`, nothing changes.
+  if (q.fields === 'card' || q.fields === 'min') {
+    for (const d of docs as any[]) {
+      const body = typeof d.content === 'string' ? d.content : '';
+      d.wordCount = body.trim() ? body.trim().split(/\s+/).length : 0;
+      // Drop [[nepali]] summary boxes first so a cut can't land inside one.
+      d.content = q.fields === 'card'
+        ? body.replace(/^\s*\[\[nepali\]\]\s*$[\s\S]*?^\s*\[\[\/nepali\]\]\s*$/gim, '').slice(0, 800)
+        : '';
+    }
+  }
   const nextCursor = docs.length === limit && sortSql === SORT_MAP.createdAtDesc ? (results![results!.length - 1] as any).created_at : null;
 
   const countRow = await c.env.DB

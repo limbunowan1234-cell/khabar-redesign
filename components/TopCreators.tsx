@@ -35,7 +35,7 @@ export default function TopCreators() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(WORKER_URL + '/articles?limit=500');
+        const res = await fetch(WORKER_URL + '/articles?limit=500&fields=min');
         if (!res.ok) return;
         const data = await res.json();
         const articles = data.documents || [];

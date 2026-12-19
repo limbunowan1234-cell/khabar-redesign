@@ -20,7 +20,7 @@ export async function getAuthorStats(submitterId: string) {
   if (!submitterId) return empty;
   try {
     // 1) Author's articles (views live here, reliably)
-    const aRes = await fetch(WORKER_URL + '/articles?submitterId=' + encodeURIComponent(submitterId) + '&limit=500');
+    const aRes = await fetch(WORKER_URL + '/articles?submitterId=' + encodeURIComponent(submitterId) + '&limit=500&fields=min');
     if (!aRes.ok) return empty;
     const aData = await aRes.json();
     const articles = aData.documents || [];

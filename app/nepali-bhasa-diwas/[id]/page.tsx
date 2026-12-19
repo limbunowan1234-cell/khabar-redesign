@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const url = SITE + '/nepali-bhasa-diwas/' + id;
   const image = sub.imageFileId
     ? WORKER_URL + '/cdn/bhasa-diwas/' + sub.imageFileId
-    : SITE + '/assets/bhasa-diwas-hero.png';
+    : SITE + '/assets/bhasa-diwas-hero.jpg';
 
 
   return {

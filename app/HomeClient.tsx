@@ -90,9 +90,11 @@ function getThumbUrl(article: any, _width: number): string {
 // so a card preview never shows it literally.
 const truncateText = truncateWords;
 
-function readingTime(content: string): string {
-  if (!content) return '1 min';
-  const words = content.trim().split(/\s+/).length;
+// wordCount comes from the Worker's fields=card list (content there is only
+// an excerpt); falls back to counting the content we have.
+function readingTime(content: string, wordCount?: number): string {
+  const words = wordCount || (content ? content.trim().split(/\s+/).length : 0);
+  if (!words) return '1 min';
   return Math.ceil(words / 200) + ' min read';
 }
 
@@ -241,7 +243,7 @@ function DesktopCard({ article, isDarkMode, featured }: any) {
                 <div style={{ display: 'flex', gap: '8px', fontSize: '11px', color: isDarkMode ? '#777' : '#999' }}>
                   <span>{fmtDate(article.publishedAt || article.$createdAt)}</span>
                   <span> - </span>
-                  <span>{readingTime(article.content)}</span>
+                  <span>{readingTime(article.content, article.wordCount)}</span>
                   {article.views > 0 && <span>{article.views.toLocaleString()} views</span>}
                 </div>
               </div>
@@ -273,7 +275,7 @@ function DesktopCard({ article, isDarkMode, featured }: any) {
                 <div style={{ display: 'flex', gap: '10px', fontSize: '12px', color: 'rgba(255,255,255,0.7)' }}>
                   <span>{fmtDate(article.publishedAt || article.$createdAt)}</span>
                   <span> - </span>
-                  <span>{readingTime(article.content)}</span>
+                  <span>{readingTime(article.content, article.wordCount)}</span>
                 </div>
               </div>
             </div>
@@ -295,7 +297,7 @@ function DesktopCard({ article, isDarkMode, featured }: any) {
               <h3 style={{ fontSize: '14px', fontWeight: '700', color: isDarkMode ? '#fff' : '#1a1a1a', lineHeight: '1.4', margin: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{article.title}</h3>
             </div>
             <div style={{ display: 'flex', gap: '8px', fontSize: '11px', color: isDarkMode ? '#999' : '#888' }}>
-              <span>{author}</span><span> - </span><span>{fmtDate(article.publishedAt || article.$createdAt)}</span><span> - </span><span>{readingTime(article.content)}</span>
+              <span>{author}</span><span> - </span><span>{fmtDate(article.publishedAt || article.$createdAt)}</span><span> - </span><span>{readingTime(article.content, article.wordCount)}</span>
             </div>
           </div>
         </div>
@@ -317,7 +319,7 @@ function DesktopCard({ article, isDarkMode, featured }: any) {
               <div style={{ width: '20px', height: '20px', borderRadius: '50%', backgroundColor: catColor, color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '8px', fontWeight: '700' }}>{getInitials(author)}</div>
               <span style={{ fontWeight: '600', color: isDarkMode ? '#bbb' : '#555' }}>{author}</span>
               <span> - </span><span>{fmtDate(article.publishedAt || article.$createdAt)}</span>
-              <span> - </span><span>{readingTime(article.content)}</span>
+              <span> - </span><span>{readingTime(article.content, article.wordCount)}</span>
             </div>
           </div>
         </div>
@@ -398,7 +400,7 @@ function FeaturedCarousel({ articles, isDarkMode }: any) {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.25)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: '700', border: '2px solid rgba(255,255,255,0.4)' }}>{getInitials(author)}</div>
               <span style={{ fontSize: '13px', fontWeight: '600', color: 'rgba(255,255,255,0.9)' }}>{author}</span>
-              <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}> - {readingTime(article.content)}</span>
+              <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}> - {readingTime(article.content, article.wordCount)}</span>
             </div>
           </div>
 
@@ -448,7 +450,7 @@ function MobileCard({ article, isDarkMode, index }: any) {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <div style={{ width: '24px', height: '24px', borderRadius: '50%', backgroundColor: catColor, color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', fontWeight: '700', flexShrink: 0 }}>{getInitials(author)}</div>
                 <span style={{ fontSize: '12px', color: isDarkMode ? '#aaa' : '#666', fontWeight: '500' }}>{author}</span>
-                <span style={{ fontSize: '12px', color: isDarkMode ? '#777' : '#999', marginLeft: 'auto' }}>{readingTime(article.content)}</span>
+                <span style={{ fontSize: '12px', color: isDarkMode ? '#777' : '#999', marginLeft: 'auto' }}>{readingTime(article.content, article.wordCount)}</span>
               </div>
             </div>
           </div>
@@ -470,7 +472,7 @@ function MobileCard({ article, isDarkMode, index }: any) {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <div style={{ width: '26px', height: '26px', borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.25)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', border: '2px solid rgba(255,255,255,0.4)' }}>{getInitials(author)}</div>
                 <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.9)', fontWeight: '600' }}>{author}</span>
-                <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.7)', marginLeft: 'auto' }}>{readingTime(article.content)}</span>
+                <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.7)', marginLeft: 'auto' }}>{readingTime(article.content, article.wordCount)}</span>
               </div>
             </div>
           </div>
@@ -622,7 +624,7 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
     async function load() {
       await initAuth();
       try {
-        const res = await fetch(WORKER_URL + '/articles?limit=300');
+        const res = await fetch(WORKER_URL + '/articles?limit=300&fields=card');
         if (res.ok) {
           const data = await res.json();
           setArticles(data.documents || []); setTotalSiteArticles(data.total || 0);

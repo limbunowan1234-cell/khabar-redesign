@@ -59,7 +59,7 @@ export default function BhasaDiwasWidget() {
           overflow: 'hidden',
           height: '160px',
           marginBottom: '18px',
-          backgroundImage: 'linear-gradient(105deg, rgba(30,10,10,0.85) 0%, rgba(60,15,15,0.55) 45%, rgba(60,15,15,0.2) 75%), url(/assets/bhasa-diwas-hero.png)',
+          backgroundImage: 'linear-gradient(105deg, rgba(30,10,10,0.85) 0%, rgba(60,15,15,0.55) 45%, rgba(60,15,15,0.2) 75%), url(/assets/bhasa-diwas-hero.jpg)',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           display: 'flex',
