@@ -204,7 +204,7 @@ export default function LiveClient({ token }: { token: string }) {
                 {playable.length === 0 && <option value="">No matches with both teams set yet</option>}
                 {playable.map((m) => (
                   <option key={m.id} value={m.matchNo}>
-                    {`M${m.matchNo} · ${teams.get(m.homeTeamId!)?.name} v ${teams.get(m.awayTeamId!)?.name} · ${fmtKickoff(m.kickoff)}${m.status === 'live' ? ' · LIVE' : m.status === 'ft' ? ' · FT' : ''}`}
+                    {`M${m.matchNo} · ${teams.get(m.homeTeamId!)?.name} v ${teams.get(m.awayTeamId!)?.name} · ${fmtKickoff(m.kickoff, true, true)}${m.status === 'live' ? ' · LIVE' : m.status === 'ft' ? ' · FT' : ''}`}
                   </option>
                 ))}
               </select>

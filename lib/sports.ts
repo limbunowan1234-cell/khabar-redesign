@@ -63,13 +63,21 @@ export const hasScore = (m: Match) => m.status === 'live' || m.status === 'ft';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// Today's date in India ("2026-12-20"): match days are India dates.
+const istDate = (plusDays = 0) => new Date(Date.now() + 5.5 * 3600_000 + plusDays * 86_400_000).toISOString().slice(0, 10);
+// "Today" or "Tomorrow" for a match day close at hand, else null.
+export function relDay(d: string): 'Today' | 'Tomorrow' | null {
+  return d === istDate() ? 'Today' : d === istDate(1) ? 'Tomorrow' : null;
+}
 // Kick-off times are stored as India time ("2027-01-05T13:30") and shown as
 // written, so a reader anywhere sees the local time printed on the poster.
-export function fmtKickoff(k: string | null, withDay = true): string {
+// relative: say "Today"/"Tomorrow" instead of the weekday. Only for pages that
+// are rebuilt often; never for share text or images, which get cached.
+export function fmtKickoff(k: string | null, withDay = true, relative = false): string {
   if (!k) return 'Time to be announced';
   const [d, t] = k.split('T');
   const [y, mo, da] = d.split('-').map(Number);
-  const wd = DAYS[new Date(Date.UTC(y, mo - 1, da)).getUTCDay()];
+  const wd = (relative && relDay(d)) || DAYS[new Date(Date.UTC(y, mo - 1, da)).getUTCDay()];
   if (!t) return `${withDay ? wd + ', ' : ''}${da} ${MONTHS[mo - 1]} · Time TBA`;
   const [h24, mi] = (t || '00:00').split(':').map(Number);
   const ap = h24 >= 12 ? 'PM' : 'AM';

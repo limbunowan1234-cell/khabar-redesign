@@ -125,7 +125,7 @@ export default async function TournamentPage({ params }: PageProps<'/sports/[slu
           <section className={s.section}>
             {live.length > 0 && <><h3 className={s.h3} style={{ marginTop: 0, color: 'var(--red)' }}>● Live now</h3><div className={s.list}>{live.map((m) => <MatchCard key={m.id} m={m} teams={teams} slug={t.slug} />)}</div></>}
             {latest && <><h3 className={s.h3}>Latest result</h3><MatchCard m={latest} teams={teams} slug={t.slug} /></>}
-            {next && <><h3 className={s.h3}>Next match · {fmtKickoff(next.kickoff)}</h3><MatchCard m={next} teams={teams} slug={t.slug} /></>}
+            {next && <><h3 className={s.h3}>Next match · {fmtKickoff(next.kickoff, true, true)}</h3><MatchCard m={next} teams={teams} slug={t.slug} /></>}
           </section>
         )}
 
@@ -141,7 +141,7 @@ export default async function TournamentPage({ params }: PageProps<'/sports/[slu
             ))
             : [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, ms]) => (
               <div key={day}>
-                <h3 className={s.h3}>{day === 'tba' ? 'Date to be announced' : fmtKickoff(ms[0].kickoff).split(' · ')[0]}</h3>
+                <h3 className={s.h3}>{day === 'tba' ? 'Date to be announced' : fmtKickoff(ms[0].kickoff, true, true).split(' · ')[0]}</h3>
                 <div className={s.list}>{ms.map((m) => <MatchCard key={m.id} m={m} teams={teams} slug={t.slug} />)}</div>
               </div>
             ))}

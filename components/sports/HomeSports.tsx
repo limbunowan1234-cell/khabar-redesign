@@ -41,7 +41,7 @@ export default function HomeSports({ data }: { data: Data }) {
                 {hasScore(m)
                   ? <b className={s.score}>{m.homeScore ?? 0}–{m.awayScore ?? 0}</b>
                   : <b className={s.time}>{kickoffTime(m.kickoff)}</b>}
-                <small className={m.status === 'live' ? s.liveTxt : undefined}>{m.status === 'live' ? '● LIVE' : m.status === 'ft' ? 'FT' : m.kickoff ? fmtKickoff(m.kickoff).split(' · ')[0] : 'Date TBA'}</small>
+                <small className={m.status === 'live' ? s.liveTxt : undefined}>{m.status === 'live' ? '● LIVE' : m.status === 'ft' ? 'FT' : m.kickoff ? fmtKickoff(m.kickoff, true, true).split(' · ')[0] : 'Date TBA'}</small>
               </span>
               <span className={`${s.side} ${s.away} ${won === 'home' ? s.dim : ''}`}><span>{teamName(teams, m.awayTeamId, m.awayLabel)}</span><Crest team={away} label={m.awayLabel} /></span>
             </Link>
