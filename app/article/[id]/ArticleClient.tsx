@@ -258,6 +258,30 @@ function renderContent(content: string, isDarkMode: boolean, supportingImages?: 
       continue;
     }
 
+    // Bullet list: a run of 2+ consecutive lines starting with "- ", "* "
+    // or "•". A single dash line (e.g. a poem's "- Author" signature) is
+    // left as a normal paragraph, exactly as before.
+    const BULLET = /^(?:[-•]|\*(?!\*))\s+(?=\S)/;
+    if (BULLET.test(trimmed) && i + 1 < lines.length && BULLET.test(lines[i + 1].trim())) {
+      const items: string[] = [];
+      while (i < lines.length && BULLET.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(BULLET, ''));
+        i++;
+      }
+      output.push(
+        <ul key={'ul' + i} style={{ margin: '0 0 22px', paddingLeft: '22px', listStyle: 'none' }}>
+          {items.map((it, j) => (
+            <li key={j} style={{ position: 'relative', margin: '0 0 10px', paddingLeft: '4px', lineHeight: 1.7 }}>
+              <span aria-hidden="true" style={{ position: 'absolute', left: '-18px', top: '0.72em', width: '7px', height: '7px', borderRadius: '50%', background: '#c41e3a' }} />
+              {renderInline(it)}
+            </li>
+          ))}
+        </ul>
+      );
+      maybeInsertImage('ul' + i);
+      continue;
+    }
+
     // Blockquote (unchanged, now with inline bold support).
     if (trimmed.startsWith('>')) {
       const quoteText = trimmed.replace(/^>+\s*/, '');
