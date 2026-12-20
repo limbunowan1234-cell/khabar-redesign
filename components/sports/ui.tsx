@@ -69,7 +69,7 @@ export function MatchCard({ m, teams, slug }: { m: Match; teams: Map<string, Tea
       <span className={`${s.side} ${s.sideAway} ${won === 'home' ? s.dim : ''} ${won === 'away' ? s.win : ''}`}>
         <Crest team={away} label={m.awayLabel || undefined} /><span>{teamName(teams, m.awayTeamId, m.awayLabel)}</span>
       </span>
-      <span className={s.cardFoot}><span>{stage}</span><span>{m.kickoff ? fmtKickoff(m.kickoff).split(' · ')[0] : ''}{m.venue ? ' · ' + m.venue : ''}</span></span>
+      <span className={s.cardFoot}><span>{stage}</span><span>{m.kickoff ? fmtKickoff(m.kickoff, true, true).split(' · ')[0] : ''}{m.venue ? ' · ' + m.venue : ''}</span></span>
     </Link>
   );
 }
