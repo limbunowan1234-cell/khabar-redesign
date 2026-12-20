@@ -414,6 +414,46 @@ sports.delete('/admin/players/:id', async (c) => {
   return c.json({ ok: true });
 });
 
+// --- Winners move on by themselves. A later match whose slot is labelled
+// "Winner M1" (also "W1", "Winner of Match 1") gets Match 1's winner as soon
+// as Match 1 is full time, and follows any later correction: a changed score,
+// penalties or team swaps the winner; reopening the result takes them out.
+// Changes then carry on down the bracket if that next match was played too.
+const WINNER_LABEL = /^\s*(?:winner|w)\s*(?:of\s*)?(?:m(?:atch)?\.?\s*)?(\d+)\s*$/i;
+function winnerOf(m: any): string | null {
+  if (!m || m.status !== 'ft' || m.home_score == null || m.away_score == null || !m.home_team_id || !m.away_team_id) return null;
+  if (m.home_score !== m.away_score) return m.home_score > m.away_score ? m.home_team_id : m.away_team_id;
+  if (m.home_pens != null && m.away_pens != null && m.home_pens !== m.away_pens) return m.home_pens > m.away_pens ? m.home_team_id : m.away_team_id;
+  return null;
+}
+async function advanceWinner(db: D1Database, matchId: string, before?: any, depth = 0): Promise<void> {
+  if (depth > 6) return;
+  const m = await db.prepare('SELECT * FROM sports_matches WHERE id = ?').bind(matchId).first<any>();
+  if (!m) return;
+  const winner = winnerOf(m);
+  // Teams this match could have sent on before the change, so a stale one can be taken back out.
+  const mine = new Set([m.home_team_id, m.away_team_id, before?.home_team_id, before?.away_team_id].filter(Boolean));
+  const { results } = await db.prepare(
+    'SELECT * FROM sports_matches WHERE tournament_id = ? AND id <> ? AND (home_label IS NOT NULL OR away_label IS NOT NULL)',
+  ).bind(m.tournament_id, m.id).all<any>();
+  for (const t of results || []) {
+    const v: Record<string, string | null> = {};
+    for (const side of ['home', 'away'] as const) {
+      const hit = WINNER_LABEL.exec(t[side + '_label'] || '');
+      if (!hit || Number(hit[1]) !== m.match_no) continue;
+      const cur = t[side + '_team_id'];
+      const other = t[(side === 'home' ? 'away' : 'home') + '_team_id'];
+      if (winner && winner !== cur && winner !== other) v[side + '_team_id'] = winner;
+      else if (!winner && cur && mine.has(cur)) v[side + '_team_id'] = null;
+    }
+    const cols = Object.keys(v);
+    if (!cols.length) continue;
+    await db.prepare(`UPDATE sports_matches SET ${cols.map((k) => k + ' = ?').join(', ')}, updated_at = datetime('now') WHERE id = ?`)
+      .bind(...cols.map((k) => v[k]), t.id).run();
+    await advanceWinner(db, t.id, t, depth + 1);
+  }
+}
+
 // --- Matches ---
 async function parseMatch(db: D1Database, tournamentId: string, body: any, creating: boolean): Promise<{ v: Record<string, unknown>; error?: string }> {
   const v: Record<string, unknown> = {};
@@ -485,6 +525,7 @@ sports.patch('/admin/matches/:id', async (c) => {
     return c.json({ error: `Match ${v.match_no} already exists.` }, 400);
   await c.env.DB.prepare(`UPDATE sports_matches SET ${Object.keys(v).map((k) => k + ' = ?').join(', ')}, updated_by = ?, updated_at = datetime('now') WHERE id = ?`)
     .bind(...Object.values(v), u.name || u.email, m.id).run();
+  await advanceWinner(c.env.DB, m.id, m);
   return c.json({ match: matchJson(await c.env.DB.prepare('SELECT * FROM sports_matches WHERE id = ?').bind(m.id).first()) });
 });
 
@@ -530,6 +571,7 @@ sports.post('/admin/matches/:id/events', async (c) => {
   const d = scoreDelta(m, body.teamId, body.kind);
   if (d) stmts.push(c.env.DB.prepare(`UPDATE sports_matches SET ${d.col} = COALESCE(${d.col}, 0) + 1, updated_by = ?, updated_at = datetime('now') WHERE id = ?`).bind(u.name || u.email, m.id));
   await c.env.DB.batch(stmts);
+  if (d) await advanceWinner(c.env.DB, m.id, m);
   const match = await c.env.DB.prepare('SELECT * FROM sports_matches WHERE id = ?').bind(m.id).first();
   return c.json({ event: eventJson(await c.env.DB.prepare('SELECT * FROM sports_match_events WHERE id = ?').bind(id).first()), match: matchJson(match) }, 201);
 });
@@ -543,6 +585,7 @@ sports.delete('/admin/events/:id', async (c) => {
   const d = m && scoreDelta(m, ev.team_id, ev.kind);
   if (d) stmts.push(c.env.DB.prepare(`UPDATE sports_matches SET ${d.col} = MAX(COALESCE(${d.col}, 0) - 1, 0), updated_at = datetime('now') WHERE id = ?`).bind(m.id));
   await c.env.DB.batch(stmts);
+  if (d) await advanceWinner(c.env.DB, m.id, m);
   const match = m ? await c.env.DB.prepare('SELECT * FROM sports_matches WHERE id = ?').bind(m.id).first() : null;
   return c.json({ ok: true, match: match ? matchJson(match) : null });
 });
@@ -726,6 +769,7 @@ sports.delete('/live/:token/events/:id', async (c) => {
   const d = m && scoreDelta(m, ev.team_id, ev.kind);
   if (d) stmts.push(c.env.DB.prepare(`UPDATE sports_matches SET ${d.col} = MAX(COALESCE(${d.col}, 0) - 1, 0), updated_at = datetime('now') WHERE id = ?`).bind(m.id));
   await c.env.DB.batch(stmts);
+  if (d) await advanceWinner(c.env.DB, m.id, m);
   const match = await c.env.DB.prepare('SELECT * FROM sports_matches WHERE id = ?').bind(ev.match_id).first();
   return c.json({ ok: true, match: match ? matchJson(match) : null });
 });
@@ -747,6 +791,7 @@ sports.post('/live/:token/matches/:no/potm', async (c) => {
        status = CASE WHEN status IN ('scheduled', 'live') THEN 'ft' ELSE status END,
        updated_by = ?, updated_at = datetime('now') WHERE id = ?`,
   ).bind(p.id, p.name, by + ' (live link)', m.id).run();
+  await advanceWinner(c.env.DB, m.id, m);
   const match = await c.env.DB.prepare('SELECT * FROM sports_matches WHERE id = ?').bind(m.id).first();
   return c.json({ match: matchJson(match) });
 });
