@@ -49,10 +49,13 @@ profiles.get('/:userId', async (c) => {
         (SELECT COUNT(*) FROM follows WHERE following_id = ?1) AS followers,
         (SELECT name FROM users WHERE id = ?1) AS account_name,
         (SELECT created_at FROM users WHERE id = ?1) AS account_created,
-        (SELECT labels FROM users WHERE id = ?1) AS labels`)
+        (SELECT labels FROM users WHERE id = ?1) AS labels,
+        (SELECT COUNT(*) FROM tester_days WHERE user_id = ?1 AND done_at IS NOT NULL) AS tester_done`)
       .bind(userId)
       .first<any>();
     json.stats = { stories: s?.stories || 0, flash: s?.flash || 0, comments: s?.comments || 0, followers: s?.followers || 0 };
+    // Gold badge for finishing the app's 7-day tester challenge (routes/testerTasks.ts).
+    json.testerBadge = (s?.tester_done || 0) >= 7;
     if (!json.displayName) json.displayName = s?.account_name || null;
     if (!json.joinedAT) json.joinedAT = s?.account_created || null;
     try {
