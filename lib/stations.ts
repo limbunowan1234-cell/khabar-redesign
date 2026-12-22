@@ -30,6 +30,7 @@ export interface StationStory {
   title: string;
   image: string;
   publishedAt: string;
+  genre?: string;
 }
 export type StationData = Record<string, { total: number; stories: StationStory[] }>;
 
@@ -48,6 +49,7 @@ export const toStationStory = (a: any): StationStory => ({
   title: a.title || '',
   image: storyImage(a),
   publishedAt: a.publishedAt || a.$createdAt || '',
+  genre: a.genre || '',
 });
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];

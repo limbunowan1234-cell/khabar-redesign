@@ -56,7 +56,11 @@
 @media (max-width: 1000px) { .platformGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .platformCard { display: flex; flex-direction: column; gap: 8px; color: var(--ink) !important; text-decoration: none; }
 .platformCard img, .noImg { width: 100%; aspect-ratio: 16 / 9; height: auto; object-fit: cover; border-radius: 4px; }
-.noImg { display: flex; align-items: center; justify-content: center; background: var(--panel-bg); font-size: 24px; font-weight: 700; color: var(--color-text-muted); }
+.noImg { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 6px; padding: 12px 14px; box-sizing: border-box; color: #fff; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 90' preserveAspectRatio='none'%3E%3Cpath d='M0 90V58l38-26 30 18 44-38 36 30 26-16 48 36 34-22 34 20 30-14v44z' fill='%23ffffff' fill-opacity='.07'/%3E%3Cpath d='M0 90V72l46-20 40 16 52-28 44 26 38-14 50 22 50-12v28z' fill='%23ffffff' fill-opacity='.1'/%3E%3C/svg%3E") bottom / 100% 62% no-repeat, linear-gradient(135deg, #123a73 0%, #0b2147 60%, #3a1220 100%); }
+.noImg::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #f2c014 0 33%, #c41e3a 33% 66%, #123a73 66%); }
+.noImgBrand { position: absolute; top: 14px; left: 14px; font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .75; }
+.noImgNe { font-family: var(--font-noto-serif-dev), Georgia, serif; font-size: 26px; font-weight: 700; line-height: 1.1; }
+.noImgTag { font-family: var(--font-slab), Georgia, serif; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #14161a; background: #f2c014; border-radius: 3px; padding: 2px 7px; }
 .platformCard small { font-family: var(--font-mono), monospace; font-size: 12px; color: var(--color-primary); }
 .platformCard strong { font-family: var(--font-slab), var(--font-noto-serif-dev), Georgia, serif; font-size: 17px; line-height: 1.32; font-weight: 600; }
 .platformCard:hover strong { text-decoration: underline; text-underline-offset: 3px; }
@@ -93,7 +97,11 @@
   .platform { padding: 14px; }
   .platformGrid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .platformCard { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: start; }
-  .platformCard img, .noImg { grid-row: 1 / span 2; width: 96px; height: 72px; font-size: 14px; }
+  .platformCard img, .noImg { grid-row: 1 / span 2; width: 96px; height: 72px; }
+  .noImg { padding: 8px; gap: 3px; }
+  .noImgBrand { display: none; }
+  .noImgNe { font-size: 15px; }
+  .noImgTag { font-size: 9px; padding: 1px 5px; }
   .platformCard strong { font-size: 15.5px; }
   .arrivals { border-radius: 0; margin-left: -14px; margin-right: -14px; padding: 16px 14px; }
   .arrivals a { grid-template-columns: 66px minmax(0, 1fr); }
