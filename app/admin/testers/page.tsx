@@ -139,7 +139,7 @@ export default function AdminTestersPage() {
       <main style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 20px 60px' }}>
         <p style={{ margin: '0 0 16px', color: '#4b5563', fontSize: 14, maxWidth: '75ch' }}>
           Testers who are signed in to the app get one small task a day (like, read, save, station, Flash, share, comment). Missing a day
-          doesn&apos;t reset it. After all {total} they get the gold tester badge on their profile, and you send the prize, then mark it here.
+          doesn&apos;t reset it. After all {total}{' '}they get the gold tester badge on their profile, and you send the prize, then mark it here.
           Only signed-in testers show up; Google Play&apos;s own tester count is in Play Console.
         </p>
         {msg ? <p style={{ color: '#b3261e', fontWeight: 700 }}>{msg}</p> : null}

@@ -9,8 +9,14 @@ import { PLAY_URL, TESTER_GROUP_URL, TESTER_OPTIN_URL } from '@/lib/appLink';
 // a row before it opens production, so this asks readers to join in three
 // steps. Hidden inside the app (those readers already have it). A reader who
 // closes it sees it again after 3 days.
+//
+// Since app 1.4.3 (Dec 2026) it also announces the 7-day tester challenge:
+// signed-in testers get one small task a day; finishing all 7 earns the gold
+// Tester badge and a thank-you gift. The gift is for testing only, never for
+// Play ratings or reviews. The storage key changed with this news so readers
+// who closed the old banner see it once more.
 
-const KEY = 'kdTesterDriveClosedAt';
+const KEY = 'kdTesterDriveClosedAt2';
 const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
 const noop = () => () => {};
 
@@ -47,6 +53,14 @@ export default function TesterDrive({ isMobile }: { isMobile: boolean }) {
           Our Android app is in its final test. Google needs readers like you to try it for 14 days before everyone can download it.
           It's free and takes two minutes. <span lang="ne">हाम्रो एप परीक्षण गर्न सहयोग गर्नुहोस्।</span>
         </p>
+        <div className="kd-td-news">
+          <span className="kd-td-news-tag">🎁 New · 7-day challenge</span>
+          <p className="kd-td-news-text">
+            <b>Already a tester?</b> Update the app and <b>sign in</b>. You get one small task a day, like reading or liking a story.
+            Finish all 7 and win the gold <b>Tester badge</b> plus a <b>thank-you gift</b> from Khabar Darjeeling.{' '}
+            <span lang="ne">७ दिन, ७ सजिलो काम, अन्त्यमा उपहार!</span>
+          </p>
+        </div>
         <ol className="kd-td-steps">
           <li>
             <span className="kd-td-num">1</span>
@@ -60,12 +74,12 @@ export default function TesterDrive({ isMobile }: { isMobile: boolean }) {
           </li>
           <li>
             <span className="kd-td-num">3</span>
-            <span className="kd-td-step-text">Install and keep it 14 days</span>
+            <span className="kd-td-step-text">Install, sign in, do the daily task</span>
             <a className="kd-td-btn kd-td-btn-red" href={PLAY_URL} target="_blank" rel="noopener noreferrer">Install</a>
           </li>
         </ol>
         <p className="kd-td-note">
-          Use the same Google account for all three steps. <Link href="/tester">How it works and share with friends →</Link>
+          Use the same Google account for all three steps. <Link href="/tester">The 7 tasks, the prize and how to join →</Link>
         </p>
         <div className="kd-td-track" aria-hidden="true" />
         <button onClick={close} className="kd-td-close" aria-label="Close">×</button>
@@ -81,6 +95,10 @@ const css = `
 .kd-td-sign-en{font-family:var(--font-slab),Georgia,serif;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .kd-td-title{margin:12px 0 6px;font-family:var(--font-slab),Georgia,serif;font-size:26px;font-weight:700;line-height:1.15;color:#fff}
 .kd-td-sub{margin:0;font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.9);max-width:70ch}
+.kd-td-news{margin:14px 0 0;background:#0d1b33;border:2px solid #f2c014;border-radius:8px;padding:12px 14px}
+.kd-td-news-tag{display:inline-block;background:#f2c014;color:#14161a;border-radius:4px;padding:2px 8px;font-family:var(--font-mono),monospace;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.kd-td-news-text{margin:8px 0 0;font-size:14px;line-height:1.5;color:#fff}
+.kd-td-news-text b{color:#f2c014}
 .kd-td-steps{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .kd-td-steps li{display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:#0d1b33;border:1px solid #2b3a57;border-radius:8px;padding:12px}
 .kd-td-num{width:26px;height:26px;border-radius:50%;background:#f2c014;color:#14161a;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono),monospace;font-weight:700;font-size:13px}
