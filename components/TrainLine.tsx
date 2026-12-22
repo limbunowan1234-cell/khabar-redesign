@@ -115,7 +115,13 @@ export function StationLine({ data, defaultStation }: { data: StationData; defau
                       {a.image
                         // eslint-disable-next-line @next/next/no-img-element
                         ? <img src={a.image} alt="" loading="lazy" />
-                        : <span className={styles.noImg} aria-hidden="true">{s.ne}</span>}
+                        : (
+                          <span className={styles.noImg} aria-hidden="true">
+                            <span className={styles.noImgBrand}>Khabar Darjeeling</span>
+                            <span className={styles.noImgNe}>{s.ne}</span>
+                            {a.genre && <span className={styles.noImgTag}>{a.genre}</span>}
+                          </span>
+                        )}
                       <small>{boardDate(a.publishedAt)}</small>
                       <strong>{a.title}</strong>
                     </Link>
