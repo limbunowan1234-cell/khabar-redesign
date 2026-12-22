@@ -64,7 +64,7 @@ export const hasScore = (m: Match) => m.status === 'live' || m.status === 'ft';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Today's date in India ("2026-12-20"): match days are India dates.
-const istDate = (plusDays = 0) => new Date(Date.now() + 5.5 * 3600_000 + plusDays * 86_400_000).toISOString().slice(0, 10);
+export const istDate = (plusDays = 0) => new Date(Date.now() + 5.5 * 3600_000 + plusDays * 86_400_000).toISOString().slice(0, 10);
 // "Today" or "Tomorrow" for a match day close at hand, else null.
 export function relDay(d: string): 'Today' | 'Tomorrow' | null {
   return d === istDate() ? 'Today' : d === istDate(1) ? 'Tomorrow' : null;
@@ -242,25 +242,32 @@ export function fmtNewsDate(iso: string | null): string {
 
 // ---------- homepage strip ----------
 
-export type HomeSports = { tournament: Tournament; teams: Team[]; matches: Match[]; label: string } | null;
+export type HomeMatch = Match & { tSlug: string; tName: string };
+export type HomeSports = { tournaments: Tournament[]; teams: Team[]; live: HomeMatch[]; next: HomeMatch[]; results: HomeMatch[] } | null;
 
-// The tournament to feature on the homepage (live first, then upcoming)
-// and up to three matches: anything live, else the next fixtures, plus the
-// latest result.
+// The homepage sports box: matches from every running or upcoming tournament
+// (anything live, the next fixtures with at least one from each tournament,
+// and the latest results), then the tournaments themselves.
 export async function fetchHomeSports(): Promise<HomeSports> {
   const list = await fetchTournaments();
-  const t = (list?.tournaments || []).find((x) => x.status === 'live' || x.status === 'upcoming');
-  if (!t) return null;
-  const d = await fetchTournament(t.slug);
-  if (!d) return null;
+  const active = (list?.tournaments || [])
+    .filter((x) => x.status === 'live' || x.status === 'upcoming')
+    .sort((a, b) => (a.status === b.status ? 0 : a.status === 'live' ? -1 : 1) || (a.startsOn || '9').localeCompare(b.startsOn || '9'));
+  if (!active.length) return null;
+  const data = (await Promise.all(active.map((t) => fetchTournament(t.slug)))).filter(Boolean) as TournamentData[];
+  const all: HomeMatch[] = data.flatMap((d) => d.matches.map((m) => ({ ...m, tSlug: d.tournament.slug, tName: d.tournament.name })));
   const byKick = (a: Match, b: Match) => (a.kickoff || '9').localeCompare(b.kickoff || '9') || a.matchNo - b.matchNo;
-  const live = d.matches.filter((m) => m.status === 'live');
-  const next = d.matches.filter((m) => m.status === 'scheduled').sort(byKick);
-  const done = d.matches.filter((m) => m.status === 'ft').sort((a, b) => byKick(b, a));
-  let picks: Match[]; let label: string;
-  if (live.length) { picks = [...live.slice(0, 2), ...done.slice(0, 1)]; label = 'Live now'; }
-  else if (done.length) { picks = [...done.slice(0, 1), ...next.slice(0, 2)]; label = 'Latest & next'; }
-  else { picks = next.slice(0, 3); label = 'Coming up'; }
-  const used = new Set(picks.flatMap((m) => [m.homeTeamId, m.awayTeamId]).filter(Boolean) as string[]);
-  return { tournament: d.tournament, teams: d.teams.filter((x) => used.has(x.id)), matches: picks, label };
+  const today = istDate();
+  const live = all.filter((m) => m.status === 'live').sort(byKick);
+  // Fixtures from today on; past ones still waiting for a result are left out.
+  const upcoming = all.filter((m) => m.status === 'scheduled' && (!m.kickoff || m.kickoff.slice(0, 10) >= today)).sort(byKick);
+  const next: HomeMatch[] = [];
+  for (const d of data) { const m = upcoming.find((x) => x.tSlug === d.tournament.slug); if (m) next.push(m); }
+  const cap = Math.max(4, next.length);
+  for (const m of upcoming) { if (next.length >= cap) break; if (!next.includes(m)) next.push(m); }
+  next.sort(byKick);
+  const results = all.filter((m) => m.status === 'ft').sort((a, b) => byKick(b, a)).slice(0, 2);
+  const used = new Set([...live, ...next, ...results].flatMap((m) => [m.homeTeamId, m.awayTeamId]).filter(Boolean) as string[]);
+  const teams = data.flatMap((d) => d.teams).filter((x) => used.has(x.id));
+  return { tournaments: active, teams, live: live.slice(0, 3), next, results };
 }
