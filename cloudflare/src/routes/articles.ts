@@ -152,33 +152,20 @@ articles.get('/', async (c) => {
   // for deciding whether each row may include email fields.
   const user = await verifyUser(c.req.raw, c.env);
 
-  // status=all opts out of the default published-only filter. Two valid
-  // shapes, both needing a verified identity since this is the one filter
-  // that can expose non-public data:
-  //  - status=all&submitterId=X -- an author's own dashboard, sees only
-  //    their own pending/rejected/draft articles. JWT must match X.
-  //  - status=all with no submitterId -- the admin/reporter dashboard
-  //    (app/admin/page.tsx), sees every article regardless of author.
-  //    JWT must belong to a reporter or admin (see ../lib/auth.ts).
+  // Only published articles are public. Every other status value (all,
+  // draft, pending_review, rejected, ...) needs a verified identity, the
+  // same rule as GET /articles/:idOrSlug:
+  //  - reporters/admins see any author's articles (app/admin/page.tsx);
+  //  - an author sees their own, with submitterId matching the JWT (the
+  //    profile and reporter dashboards).
   // Anyone else, or no/invalid JWT, silently gets published-only instead
   // of a 401 that would leak "yes, that's a valid user id."
-  if (q.status === 'all' && q.submitterId) {
-    if (user && user.$id === q.submitterId) {
-      // no status filter at all -- every status for this one author
-    } else {
-      where.push('status = ?');
-      params.push('published');
-    }
-  } else if (q.status === 'all') {
-    if (user && isReporterOrAdmin(user)) {
-      // no status filter at all -- every status, every author
-    } else {
-      where.push('status = ?');
-      params.push('published');
-    }
-  } else {
+  const mayReadUnpublished = !!user && (isReporterOrAdmin(user) || q.submitterId === user.$id);
+  const status = mayReadUnpublished ? q.status || 'published' : 'published';
+  // status=all means no status filter at all.
+  if (status !== 'all') {
     where.push('status = ?');
-    params.push(q.status || 'published');
+    params.push(status);
   }
   // Unpublished Family Reunion case articles (drafts may hold unverified
   // case details) are listed only for the case team -- not for every
