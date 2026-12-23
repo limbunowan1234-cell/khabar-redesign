@@ -17,9 +17,9 @@ export interface Tracker {
   updates?: TrackerUpdate[]; recent?: TrackerUpdate[]; articles?: TrackerArticle[];
 }
 
-export async function fetchTracker(path: string, revalidate = 60): Promise<any | null> {
+export async function fetchTracker(path: string, revalidate = 600): Promise<any | null> {
   try {
-    const res = await fetch(TRACKER_API + '/trackers' + path, { next: { revalidate } });
+    const res = await fetch(TRACKER_API + '/trackers' + path, { next: { revalidate, tags: ['trackers'] } });
     return res.ok ? res.json() : null;
   } catch {
     return null;

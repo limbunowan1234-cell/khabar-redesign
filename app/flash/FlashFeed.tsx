@@ -1,4 +1,5 @@
 'use client';
+import RelativeTime from '@/components/RelativeTime';
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -137,7 +138,7 @@ export default function FlashFeed({ items }: { items: Flash[] }) {
                         {f.isBreaking && <span className="ff-tag ff-tag-red">Breaking</span>}
                         <span className={'ff-tag ' + (f.byStaff ? 'ff-tag-teal' : 'ff-tag-gold')}>{f.byStaff ? 'Khabar Darjeeling' : 'Community'}</span>
                       </div>
-                      <div className="ff-by">{by} · {timeAgo(f.publishedAt || f.$createdAt)}</div>
+                      <div className="ff-by">{by} · <RelativeTime iso={f.publishedAt || f.$createdAt || ''} format={timeAgo} /></div>
                       <Link href={href} className="ff-headline">{f.title}</Link>
                       {f.content && <p className="ff-text">{f.content}</p>}
                       {place && <div className="ff-place">📍 {place}</div>}

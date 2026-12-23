@@ -1,15 +1,13 @@
 ﻿import type { Metadata } from 'next';
 import ContestClient from './ContestClient';
+import { getFeed } from '@/lib/feed';
 
-// Week 10 of the Cloudflare migration (see cloudflare/README.md).
-const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
+export const revalidate = 3600;
 
+// First paint only: ContestClient loads the entries, votes and view counts itself.
 async function fetchContestEntries(): Promise<any[]> {
   try {
-    const res = await fetch(WORKER_URL + '/articles?contest=1&limit=100', { next: { revalidate: 300 } });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.documents || [];
+    return (await getFeed('contest=1&limit=100', 3600)).documents;
   } catch {
     return [];
   }

@@ -7,6 +7,8 @@ import PostStoryPromo from '@/components/PostStoryPromo';
 import SiteFooter from '@/components/SiteFooter';
 import { truncateChars } from '@/lib/textPreview';
 
+import { getFeed } from '@/lib/feed';
+
 const SITE = 'https://khabardarjeeling.in';
 // Week 4 of the Cloudflare migration (see cloudflare/README.md).
 const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
@@ -27,7 +29,7 @@ const GENRE_DESCRIPTIONS: Record<string, string> = {
   'Business': 'Business, economy, and entrepreneurship news from the region.',
 };
 
-export const revalidate = 300;
+export const revalidate = 900;
 
 export function generateStaticParams() {
   return GENRES.map((n) => ({ name: slugify(n) }));
@@ -62,16 +64,7 @@ function toStory(a: any) {
 }
 
 async function fetchGenreArticles(genre: string): Promise<any[]> {
-  try {
-    const res = await fetch(WORKER_URL + '/articles?genre=' + encodeURIComponent(genre) + '&limit=50', {
-      next: { revalidate: 300 },
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.documents || [];
-  } catch {
-    return [];
-  }
+  return (await getFeed('genre=' + encodeURIComponent(genre) + '&limit=50')).documents;
 }
 
 function selectHeroAndPinned(articles: any[]) {

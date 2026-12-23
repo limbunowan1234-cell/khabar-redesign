@@ -51,7 +51,7 @@ export default function GhumtiClient({ initialReports, bulletins, verified }: Pr
         })
         .catch(() => {});
     const first = setTimeout(load, 0);
-    const t = setInterval(load, 120_000);
+    const t = setInterval(() => { if (!document.hidden) load(); }, 120_000);
     return () => { clearTimeout(first); clearInterval(t); };
   }, []);
 

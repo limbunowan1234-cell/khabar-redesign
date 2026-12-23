@@ -7,7 +7,10 @@ import { fetchMatch } from '@/lib/sports';
 export const alt = 'Match score card';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
-export const revalidate = 60;
+export const revalidate = 900;
+export function generateStaticParams() {
+  return [];
+}
 
 export default async function Image({ params }: { params: Promise<{ slug: string; no: string }> }) {
   const { slug, no } = await params;

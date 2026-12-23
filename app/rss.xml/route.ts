@@ -12,9 +12,12 @@ function clean(text: string, max = 300): string {
   return t.length > max ? t.slice(0, max).trim() + '...' : t;
 }
 
+// Built on request and kept in Vercel's edge cache, so it costs no ISR writes.
+export const dynamic = 'force-dynamic';
+
 async function getArticles(limit: number): Promise<any[]> {
   try {
-    const res = await fetch(WORKER_URL + '/articles?limit=' + limit, { next: { revalidate: 900 } });
+    const res = await fetch(WORKER_URL + '/articles?limit=' + limit, { cache: 'no-store' });
     if (!res.ok) return [];
     const data = await res.json();
     return data.documents || [];
@@ -53,7 +56,9 @@ export async function GET() {
   return new Response(xml, {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 's-maxage=900, stale-while-revalidate',
+      'Cache-Control': 'public, max-age=0, must-revalidate',
+      // Never freeze a failed Worker fetch (or an empty result) into the cache.
+      ...(articles.length ? { 'Vercel-CDN-Cache-Control': 'max-age=900, stale-while-revalidate=86400' } : {}),
     },
   });
 }

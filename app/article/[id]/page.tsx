@@ -3,10 +3,9 @@ import type { Metadata } from 'next';
 import ArticleClient from './ArticleClient';
 import { fetchTracker } from '@/lib/trackers';
 import { stripMarkdown } from '@/lib/textPreview';
+import { WORKER_URL, getArticle, getFeed } from '@/lib/feed';
 
 const SITE = 'https://khabardarjeeling.in';
-// Week 3 of the Cloudflare migration (see cloudflare/README.md).
-const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
 
 function imgUrl(a: any): string {
   if (a?.youtube_id) return 'https://img.youtube.com/vi/' + a.youtube_id + '/maxresdefault.jpg';
@@ -27,7 +26,8 @@ function clean(text: string, max = 155): string {
   return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[\s,;:.\-]+$/, '') + '...';
 }
 
-export const revalidate = 300;
+// Publishing or editing refreshes a story straight away (app/api/revalidate); this is the fallback.
+export const revalidate = 3600;
 
 // Empty list: nothing prebuilt at deploy time, but each article is cached the
 // first time it's requested instead of being rendered on every visit.
@@ -35,16 +35,25 @@ export async function generateStaticParams() {
   return [];
 }
 
+// Related stories have their own tag: publishing one story must not expire every article page.
 async function fetchList(query: string): Promise<any[]> {
   try {
-    const res = await fetch(WORKER_URL + '/articles?' + query, { next: { revalidate: 300 } });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.documents || [];
+    return (await getFeed(query, 3600, 'related')).documents;
   } catch {
     return [];
   }
 }
+
+// What the "Next departures" cards show.
+const toRelated = (a: any) => ({
+  $id: a.$id,
+  slug: a.slug,
+  title: a.title,
+  genre: a.genre,
+  category: a.category,
+  publishedAt: a.publishedAt,
+  imageFileId: a.imageFileId,
+});
 
 // Same genre first, then same district, so links stay on-topic. Rendered on
 // the server so the links are in the HTML Google crawls, not only added
@@ -59,28 +68,17 @@ async function fetchRelated(a: any): Promise<any[]> {
   for (const r of [...byGenre, ...byDistrict]) {
     if (!r?.$id || seen.has(r.$id)) continue;
     seen.add(r.$id);
-    out.push(r);
+    out.push(toRelated(r));
     if (out.length === 6) break;
   }
   return out;
 }
 
-async function fetchArticle(idOrSlug: string): Promise<any> {
-  try {
-    const res = await fetch(WORKER_URL + '/articles/' + encodeURIComponent(idOrSlug), {
-      next: { revalidate: 300 },
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
-}
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const decodedId = decodeURIComponent(id);
-  const a = await fetchArticle(decodedId);
+  const a = await getArticle(decodedId);
   if (!a) return { title: 'Article' };
   // Optional SEO fields (set in the Family Reunion newsroom editor) win when
   // present; otherwise the headline and body are used as before.
@@ -119,8 +117,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const decodedId = decodeURIComponent(id);
-  const a = await fetchArticle(decodedId);
-  const [related, trackerData] = a ? await Promise.all([fetchRelated(a), fetchTracker('/for-article/' + encodeURIComponent(a.$id), 300)]) : [[], null];
+  const a = await getArticle(decodedId);
+  const [related, trackerData] = a ? await Promise.all([fetchRelated(a), fetchTracker('/for-article/' + encodeURIComponent(a.$id), 3600)]) : [[], null];
 
   const jsonLd = a ? {
     '@context': 'https://schema.org',

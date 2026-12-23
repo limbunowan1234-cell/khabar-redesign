@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getFeed } from '@/lib/feed';
 import FlashFeed, { type Flash } from './FlashFeed';
 
 // Flash News: short, photo-first updates posted by readers and reporters
@@ -7,14 +8,12 @@ import FlashFeed, { type Flash } from './FlashFeed';
 // kind = 'flash', so each one opens on the normal /article/[slug] page.
 
 const SITE = 'https://khabardarjeeling.in';
-const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
+
+export const revalidate = 600;
 
 async function fetchFlash(): Promise<Flash[]> {
   try {
-    const res = await fetch(WORKER_URL + '/articles?kind=flash&limit=60&stats=1', { next: { revalidate: 60 } });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.documents || [];
+    return (await getFeed('kind=flash&limit=60&stats=1', 600)).documents;
   } catch {
     return [];
   }

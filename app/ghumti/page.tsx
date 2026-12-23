@@ -7,9 +7,10 @@ import type { RoadEntry } from '@/lib/roadStatus';
 
 const SITE = 'https://khabardarjeeling.in';
 
+// The browser reloads reports as soon as the page opens, so the server copy can be a few minutes old.
 async function getJson<T>(path: string, seconds: number): Promise<T | null> {
   try {
-    const res = await fetch(GHUMTI_API + path, { next: { revalidate: seconds } });
+    const res = await fetch(GHUMTI_API + path, { next: { revalidate: seconds, tags: ['roads'] } });
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;
@@ -31,9 +32,9 @@ export const metadata: Metadata = {
 
 export default async function GhumtiPage() {
   const [reports, bulletins, roads] = await Promise.all([
-    getJson<{ documents: GhumtiReport[] }>('/ghumti/reports', 30),
-    getJson<{ documents: GhumtiBulletin[] }>('/ghumti/bulletins', 60),
-    getJson<{ documents: RoadEntry[] }>('/roads', 60),
+    getJson<{ documents: GhumtiReport[] }>('/ghumti/reports', 300),
+    getJson<{ documents: GhumtiBulletin[] }>('/ghumti/bulletins', 900),
+    getJson<{ documents: RoadEntry[] }>('/roads', 300),
   ]);
 
   return (

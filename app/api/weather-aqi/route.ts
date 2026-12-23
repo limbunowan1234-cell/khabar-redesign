@@ -69,7 +69,8 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({ temp, condition, description, icon, aqi });
+    // Same answer for everyone: keep it at the edge for 30 minutes (5 if the reading failed).
+    return NextResponse.json({ temp, condition, description, icon, aqi }, { headers: { 'Vercel-CDN-Cache-Control': `max-age=${aqi === null ? 300 : 1800}, stale-while-revalidate=3600` } });
   } catch (error) {
     console.error('weather-aqi error:', error);
     return NextResponse.json({ error: 'Failed to fetch weather/AQI' }, { status: 500 });

@@ -4,16 +4,25 @@ import { notFound } from 'next/navigation';
 import SiteFooter from '@/components/SiteFooter';
 import TrackerViewBeacon from '@/components/TrackerViewBeacon';
 import tk from '@/components/Tracker.module.css';
-import { TRACKER_API, dayText, fetchTracker, fmtDay, ORIGIN_LABEL, type Tracker } from '@/lib/trackers';
+import { TRACKER_API, dayText, fmtDay, ORIGIN_LABEL, type Tracker } from '@/lib/trackers';
 import s from './Track.module.css';
 
 // A news tracker's own page (/track/<slug>): the running count, every
 // timeline entry and all of our articles on the story.
 
 const SITE = 'https://khabardarjeeling.in';
-export const revalidate = 60;
+export const revalidate = 600;
+// Built on first visit, then served from the cache.
+export function generateStaticParams() {
+  return [];
+}
 
-const load = (slug: string): Promise<Tracker | null> => fetchTracker('/' + encodeURIComponent(slug));
+// Throws on a server failure, so a blip is not cached as "not found".
+async function load(slug: string): Promise<Tracker | null> {
+  const res = await fetch(TRACKER_API + '/trackers/' + encodeURIComponent(slug), { next: { revalidate: 600, tags: ['trackers'] } });
+  if (res.status === 429 || res.status >= 500) throw new Error('Could not load tracker (' + res.status + ')');
+  return res.ok ? res.json() : null;
+}
 const img = (id: string | null) => (id ? (id.startsWith('http') ? id : TRACKER_API + '/cdn/articles/' + id) : '');
 
 export async function generateMetadata({ params }: PageProps<'/track/[slug]'>): Promise<Metadata> {

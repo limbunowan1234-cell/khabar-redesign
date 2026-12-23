@@ -26,6 +26,8 @@ export async function GET(req: Request) {
       headers: {
         'Content-Type': contentType,
         'Cache-Control': 'public, max-age=86400',
+        // An upload gets a new id and never changes, so the edge can keep it for a month.
+        'Vercel-CDN-Cache-Control': 'public, max-age=2592000',
       },
     });
   } catch (e) {

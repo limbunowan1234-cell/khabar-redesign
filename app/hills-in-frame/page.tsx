@@ -12,7 +12,7 @@ function getImageUrl(fileId: string): string {
 
 async function fetchPhotos(): Promise<any[]> {
   try {
-    const res = await fetch(WORKER_URL + '/photography?limit=50', { next: { revalidate: 300 } });
+    const res = await fetch(WORKER_URL + '/photography?limit=50', { next: { revalidate: 900 } });
     if (!res.ok) return [];
     const data = await res.json();
     return data.documents || [];

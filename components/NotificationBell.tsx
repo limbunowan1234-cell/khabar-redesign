@@ -41,9 +41,19 @@ export default function NotificationBell({ light = true }: { light?: boolean }) 
 
   useEffect(() => {
     if (!user?.$id) return;
-    fetchUnread();
-    const interval = setInterval(fetchUnread, 60000);
-    return () => clearInterval(interval);
+    // Every 5 minutes, and not at all while the tab is hidden. Coming back to the tab checks at once
+    // if the last check is over a minute old.
+    let last = 0;
+    const check = () => {
+      if (document.hidden) return;
+      last = Date.now();
+      fetchUnread();
+    };
+    const onVisible = () => { if (Date.now() - last > 60_000) check(); };
+    check();
+    const interval = setInterval(check, 300_000);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', onVisible); };
   }, [user?.$id]);
 
   useEffect(() => {

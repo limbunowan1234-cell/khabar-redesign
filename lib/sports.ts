@@ -42,18 +42,39 @@ export function inkOn(hex: string): string {
 }
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
-async function get<T>(path: string, revalidate = 60): Promise<T | null> {
-  try {
-    const res = await fetch(SPORTS_API + path, { next: { revalidate } });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
+// Scores only move during a game, so pages rebuild often around kick-off and rarely otherwise.
+const QUIET_SECONDS = 900;
+const LIVE_SECONDS = 60;
+const BEFORE_KICKOFF_MS = 20 * 60_000; // longer than QUIET_SECONDS, so the switch is in time
+const AFTER_KICKOFF_MS = 3 * 3600_000;
+
+// A match that is being played or about to be, or has just finished. Kick-off is India time.
+export function isMatchOn(m: Pick<Match, 'status' | 'kickoff'>, now = Date.now()): boolean {
+  if (m.status === 'live') return true;
+  if (m.status === 'postponed' || m.status === 'cancelled' || !m.kickoff?.includes('T')) return false;
+  const start = Date.parse(m.kickoff.slice(0, 16) + '+05:30');
+  return now > start - BEFORE_KICKOFF_MS && now < start + AFTER_KICKOFF_MS;
 }
-export const fetchTournaments = () => get<{ tournaments: Tournament[] }>('');
-export const fetchTournament = (slug: string) => get<TournamentData>('/' + encodeURIComponent(slug));
-export const fetchMatch = (slug: string, no: string | number) => get<MatchData>('/' + encodeURIComponent(slug) + '/match/' + encodeURIComponent(String(no)));
+
+// null = not found. A server failure throws, so it is not cached as "not found".
+async function get<T>(path: string, revalidate = QUIET_SECONDS): Promise<T | null> {
+  const res = await fetch(SPORTS_API + path, { next: { revalidate, tags: ['sports'] } });
+  if (res.status === 429 || res.status >= 500) throw new Error('Sports data returned ' + res.status);
+  return res.ok ? ((await res.json()) as T) : null;
+}
+export const fetchTournaments = () => get<{ tournaments: Tournament[] }>('').catch(() => null);
+
+// Asking again with a shorter time is what shortens the page's own refresh while a game is on.
+export async function fetchTournament(slug: string, liveSeconds = LIVE_SECONDS): Promise<TournamentData | null> {
+  const path = '/' + encodeURIComponent(slug);
+  const d = await get<TournamentData>(path);
+  return d && d.matches.some((m) => isMatchOn(m)) ? get<TournamentData>(path, liveSeconds) : d;
+}
+export async function fetchMatch(slug: string, no: string | number): Promise<MatchData | null> {
+  const path = '/' + encodeURIComponent(slug) + '/match/' + encodeURIComponent(String(no));
+  const d = await get<MatchData>(path);
+  return d && isMatchOn(d.match) ? get<MatchData>(path, LIVE_SECONDS) : d;
+}
 
 // ---------- display helpers ----------
 
@@ -199,39 +220,18 @@ export function formationSpots(formation: string): { x: number; y: number }[] {
 
 export type NewsItem = { id: string; href: string; title: string; deck: string; image: string; publishedAt: string | null };
 
-function toNews(a: any): NewsItem {
+export function toNews(a: any): NewsItem {
   const img = a?.youtube_id ? `https://img.youtube.com/vi/${a.youtube_id}/hqdefault.jpg`
     : a?.imageFileId && !['Text', 'null', 'undefined', ''].includes(String(a.imageFileId)) ? WORKER + '/cdn/articles/' + a.imageFileId : '';
   const text = String(a.sideHeader || a.content || '').replace(/\[\[image:\d+\]\]/g, '').replace(/[#>*|_-]+/g, ' ').replace(/\s+/g, ' ').trim();
   return { id: a.$id, href: '/article/' + (a.slug || a.$id), title: a.title, deck: text.length > 140 ? text.slice(0, 137).trimEnd() + '…' : text, image: img, publishedAt: a.publishedAt || a.$createdAt || null };
 }
 
-async function articles(query: string, revalidate = 300): Promise<any[]> {
-  try {
-    const res = await fetch(WORKER + '/articles?' + query, { next: { revalidate } });
-    if (!res.ok) return [];
-    return (await res.json()).documents || [];
-  } catch {
-    return [];
-  }
-}
-
-// Latest stories filed under the Sports genre.
-export async function fetchSportsNews(limit = 9): Promise<NewsItem[]> {
-  return (await articles('genre=Sports&limit=' + limit)).map(toNews);
-}
 
 // The words a story about this tournament would use: "Pradhan Cup Season 2"
 // matches any story mentioning "Pradhan Cup", whatever its genre.
 export function tournamentKey(name: string): string {
   return name.replace(/\(.*?\)/g, ' ').replace(/\b(season|edition|s)\s*\d+\b/gi, ' ').replace(/\b(19|20)\d{2}\b/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
-export async function fetchTournamentNews(name: string, limit = 6): Promise<NewsItem[]> {
-  const key = tournamentKey(name).toLowerCase();
-  if (key.length < 4) return [];
-  const docs = await articles('limit=300');
-  return docs.filter((a) => (String(a.title || '') + ' ' + String(a.content || '')).toLowerCase().includes(key)).slice(0, limit).map(toNews);
 }
 
 export function fmtNewsDate(iso: string | null): string {
@@ -254,7 +254,7 @@ export async function fetchHomeSports(): Promise<HomeSports> {
     .filter((x) => x.status === 'live' || x.status === 'upcoming')
     .sort((a, b) => (a.status === b.status ? 0 : a.status === 'live' ? -1 : 1) || (a.startsOn || '9').localeCompare(b.startsOn || '9'));
   if (!active.length) return null;
-  const data = (await Promise.all(active.map((t) => fetchTournament(t.slug)))).filter(Boolean) as TournamentData[];
+  const data = (await Promise.all(active.map((t) => fetchTournament(t.slug, 120).catch(() => null)))).filter(Boolean) as TournamentData[];
   const all: HomeMatch[] = data.flatMap((d) => d.matches.map((m) => ({ ...m, tSlug: d.tournament.slug, tName: d.tournament.name })));
   const byKick = (a: Match, b: Match) => (a.kickoff || '9').localeCompare(b.kickoff || '9') || a.matchNo - b.matchNo;
   const today = istDate();

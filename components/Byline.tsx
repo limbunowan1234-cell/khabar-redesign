@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import RelativeTime from './RelativeTime';
 
 export function timeAgo(dateStr: string): string {
   try {
@@ -36,7 +37,7 @@ export default function Byline({
   return (
     <div style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-meta)', color: 'var(--color-text-muted)', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' as const }}>
       <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>By {authorEl}</span>
-      {date && <span>&middot; {timeAgo(date)}</span>}
+      {date && <span>&middot; <RelativeTime iso={date} format={timeAgo} /></span>}
       {readingTime && <span>&middot; {readingTime}</span>}
     </div>
   );

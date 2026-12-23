@@ -13,8 +13,14 @@ import {
 
 const SITE = 'https://khabardarjeeling.in';
 
+export const revalidate = 900;
+// Built on first visit, then served from the cache.
+export function generateStaticParams() {
+  return [];
+}
+
 async function fetchApp(ref: string): Promise<DownloadItem | null> {
-  const res = await fetch(WORKER_URL + '/downloads/' + encodeURIComponent(ref), { next: { revalidate: 60 } });
+  const res = await fetch(WORKER_URL + '/downloads/' + encodeURIComponent(ref), { next: { revalidate: 900, tags: ['apps'] } });
   if (res.status === 404) return null;
   // Anything else is a real failure -- throw so a blip isn't cached as a 404.
   if (!res.ok) throw new Error('Could not load app (' + res.status + ')');
@@ -23,7 +29,7 @@ async function fetchApp(ref: string): Promise<DownloadItem | null> {
 
 async function fetchRelated(category: string, selfId: string): Promise<DownloadItem[]> {
   try {
-    const res = await fetch(WORKER_URL + '/downloads?category=' + encodeURIComponent(category) + '&sort=popular&limit=8', { next: { revalidate: 60 } });
+    const res = await fetch(WORKER_URL + '/downloads?category=' + encodeURIComponent(category) + '&sort=popular&limit=8', { next: { revalidate: 900, tags: ['apps'] } });
     if (!res.ok) return [];
     const data = await res.json();
     return ((data.documents || []) as DownloadItem[]).filter((d) => d.$id !== selfId).slice(0, 3);
