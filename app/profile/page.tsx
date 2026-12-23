@@ -162,7 +162,7 @@ export default function ProfilePage() {
           fetch(WORKER_URL + '/articles?submitterId=' + encodeURIComponent(userData.$id) + '&status=all&limit=20', authFetchInit),
           fetch(WORKER_URL + '/follows?followingId=' + encodeURIComponent(userData.$id)),
           fetch(WORKER_URL + '/follows?followerId=' + encodeURIComponent(userData.$id)),
-          fetch(WORKER_URL + '/bookmarks?userId=' + encodeURIComponent(userData.$id)),
+          fetch(WORKER_URL + '/bookmarks?userId=' + encodeURIComponent(userData.$id), authFetchInit),
         ]);
 
         if (articlesRes.ok) { const d = await articlesRes.json(); setMyArticles(d.documents || []); }
@@ -200,7 +200,7 @@ export default function ProfilePage() {
 
           // Load BOOKMARKS (saved articles)
           try {
-            const bmRes = await fetch(WORKER_URL + '/bookmarks?userId=' + encodeURIComponent(userData.$id));
+            const bmRes = await fetch(WORKER_URL + '/bookmarks?userId=' + encodeURIComponent(userData.$id), authFetchInit);
             if (bmRes.ok) {
               const bd = await bmRes.json();
               const ids = (bd.documents || []).map((x: any) => x.articleId).filter(Boolean).slice(0, 100);

@@ -17,9 +17,12 @@ function toBookmarkJson(row: any) {
 
 // GET /bookmarks?userId=X               -> everything X has bookmarked
 // GET /bookmarks?userId=X&articleId=Y   -> does X have Y bookmarked (empty documents[] if not)
+// A reader's saved list is private: requires a JWT for that exact userId.
 bookmarks.get('/', async (c) => {
+  const user = await verifyUser(c.req.raw, c.env);
   const q = c.req.query();
   if (!q.userId) return c.json({ error: 'userId is required' }, 400);
+  if (!user || user.$id !== q.userId) return c.json({ error: 'Unauthorized' }, 401);
 
   const where = ['user_id = ?'];
   const params: unknown[] = [q.userId];

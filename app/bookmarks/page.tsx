@@ -49,7 +49,9 @@ export default function BookmarksPage() {
         const userData = await userRes.json();
         setUser(userData);
 
-        const bkRes = await fetch(WORKER_URL + '/bookmarks?userId=' + encodeURIComponent(userData.$id));
+        const token = await getWorkerAuthToken();
+        const bkRes = await fetch(WORKER_URL + '/bookmarks?userId=' + encodeURIComponent(userData.$id),
+          token ? { headers: { Authorization: 'Bearer ' + token } } : undefined);
         if (bkRes.ok) {
           const bkData = await bkRes.json();
           const bks = (bkData.documents || []).slice(0, 50);
