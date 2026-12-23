@@ -67,7 +67,7 @@ export default function HillsInFrameSwipeClient({ photos, startIndex }: { photos
 
   async function loadLikes() {
     try {
-      const docs = await getArticleLikes(photo.$id);
+      const docs = await getArticleLikes(photo.$id, user ? await getWorkerAuthToken() : null);
       setLikeCount(docs.length);
       if (user) setLiked(docs.some((d: any) => d.userId === user.$id));
       else setLiked(false);
@@ -82,8 +82,9 @@ export default function HillsInFrameSwipeClient({ photos, startIndex }: { photos
         setComments(data.documents || []);
         const likeCounts: Record<string, number> = {};
         const likedSet = new Set<string>();
+        const token = user ? await getWorkerAuthToken() : null;
         for (const c of (data.documents || [])) {
-          const cLikes = await getCommentLikes(c.$id);
+          const cLikes = await getCommentLikes(c.$id, token);
           likeCounts[c.$id] = cLikes.length;
           if (user && cLikes.some((l: any) => l.userId === user.$id)) likedSet.add(c.$id);
         }

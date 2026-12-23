@@ -95,8 +95,11 @@ export async function completePasswordReset(token: string, password: string) {
   return res.json();
 }
 
-export async function getArticleLikes(articleId: string) {
-  const res = await fetch(`${WORKER_URL}/likes?articleId=${encodeURIComponent(articleId)}`);
+// Like lists only carry a userId on the caller's own likes, so pass the
+// signed-in reader's token when you need to know whether they liked something.
+export async function getArticleLikes(articleId: string, token?: string | null) {
+  const res = await fetch(`${WORKER_URL}/likes?articleId=${encodeURIComponent(articleId)}`,
+    token ? { headers: { Authorization: 'Bearer ' + token } } : undefined);
   if (!res.ok) return [];
   const data = await res.json();
   return data.documents || [];
@@ -114,7 +117,7 @@ export async function toggleArticleLike(articleId: string, userId: string) {
   // /likes?articleId= already scopes to comment_id IS NULL server-side
   // (see cloudflare/src/routes/likes.ts), so documents[0] is enough --
   // no client-side filter needed.
-  const checkRes = await fetch(`${WORKER_URL}/likes?articleId=${encodeURIComponent(articleId)}&userId=${encodeURIComponent(userId)}`);
+  const checkRes = await fetch(`${WORKER_URL}/likes?articleId=${encodeURIComponent(articleId)}&userId=${encodeURIComponent(userId)}`, { headers });
   const { documents } = checkRes.ok ? await checkRes.json() : { documents: [] };
   const existing = (documents || [])[0];
 
@@ -165,8 +168,9 @@ export async function toggleBookmark(articleId: string, userId: string) {
   }
 }
 
-export async function getCommentLikes(commentId: string) {
-  const res = await fetch(`${WORKER_URL}/likes?commentId=${encodeURIComponent(commentId)}`);
+export async function getCommentLikes(commentId: string, token?: string | null) {
+  const res = await fetch(`${WORKER_URL}/likes?commentId=${encodeURIComponent(commentId)}`,
+    token ? { headers: { Authorization: 'Bearer ' + token } } : undefined);
   if (!res.ok) return [];
   const data = await res.json();
   return data.documents || [];
@@ -178,7 +182,7 @@ export async function toggleCommentLike(commentId: string, userId: string, artic
   if (!token) throw new Error('Not authenticated');
   const headers = { Authorization: 'Bearer ' + token };
 
-  const checkRes = await fetch(`${WORKER_URL}/likes?commentId=${encodeURIComponent(commentId)}&userId=${encodeURIComponent(userId)}`);
+  const checkRes = await fetch(`${WORKER_URL}/likes?commentId=${encodeURIComponent(commentId)}&userId=${encodeURIComponent(userId)}`, { headers });
   const { documents } = checkRes.ok ? await checkRes.json() : { documents: [] };
   const existing = (documents || [])[0];
   if (existing) {

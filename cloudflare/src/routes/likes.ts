@@ -5,16 +5,21 @@ type Bindings = { DB: D1Database; AUTH_JWT_SECRET: string; };
 
 export const likes = new Hono<{ Bindings: Bindings }>();
 
-function toLikeJson(row: any) {
+function toLikeJson(row: any, viewerId?: string) {
   return {
     $id: row.id,
     $createdAt: row.created_at,
     articleId: row.article_id,
     commentId: row.comment_id,
-    userId: row.user_id,
+    // Left out unless it is the caller's own like.
+    userId: row.user_id === viewerId ? row.user_id : undefined,
   };
 }
 
+// Who liked what is private (owner, 2026-12-24). Like counts stay public, but a
+// row only names its reader when that reader is the one asking (Bearer JWT),
+// and any ?userId= lookup requires the JWT of that same user.
+//
 // GET /likes?articleId=X        -> article-level likes (excludes comment likes)
 // GET /likes?commentId=X        -> likes on one comment
 // GET /likes?articleIds=a,b,c   -> article-level likes across several articles (author scoring)
@@ -22,6 +27,9 @@ function toLikeJson(row: any) {
 // GET /likes?articleId=X&userId=Y -> check whether Y liked article X (toggle-state check)
 likes.get('/', async (c) => {
   const q = c.req.query();
+  const viewer = await verifyUser(c.req.raw, c.env);
+  if (q.userId && viewer?.$id !== q.userId) return c.json({ error: 'Unauthorized' }, 401);
+
   const where: string[] = [];
   const params: unknown[] = [];
 
@@ -54,7 +62,7 @@ likes.get('/', async (c) => {
 
   const sql = `SELECT * FROM likes WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT 5000`;
   const { results } = await c.env.DB.prepare(sql).bind(...params).all();
-  const docs = (results || []).map(toLikeJson);
+  const docs = (results || []).map((row) => toLikeJson(row, viewer?.$id));
   return c.json({ documents: docs, total: docs.length });
 });
 
