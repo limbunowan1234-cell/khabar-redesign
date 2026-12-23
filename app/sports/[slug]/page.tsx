@@ -7,12 +7,17 @@ import NewsGrid from '@/components/sports/NewsGrid';
 import ShareButtons from '@/components/sports/ShareButtons';
 import { Avatar, Crest, MatchCard, SportsBar } from '@/components/sports/ui';
 import {
-  dayKey, fetchTournament, fetchTournamentNews, fmtDate, imgUrl, fmtKickoff, groupTables, hasScore, rounds, SITE, T_STATUS_LABEL, teamColor, teamName,
+  dayKey, fetchTournament, fmtDate, imgUrl, fmtKickoff, groupTables, hasScore, rounds, SITE, T_STATUS_LABEL, teamColor, teamName,
   topScorers, winnerSide, type Match, type Team,
 } from '@/lib/sports';
+import { fetchTournamentNews } from '@/lib/sportsNews';
 import s from '../Sports.module.css';
 
-export const revalidate = 60;
+export const revalidate = 900;
+// Built on first visit, then served from the cache.
+export function generateStaticParams() {
+  return [];
+}
 
 export async function generateMetadata({ params }: PageProps<'/sports/[slug]'>): Promise<Metadata> {
   const { slug } = await params;

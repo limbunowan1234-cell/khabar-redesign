@@ -1,29 +1,30 @@
 ﻿import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import WeeklyClient from './WeeklyClient';
+import { unstable_cache } from 'next/cache';
+import { FEED_TAG, LIST_SECONDS, getWorkerJson, orEmptyAtBuild, stripViews } from '@/lib/feed';
 
 const SITE = 'https://khabardarjeeling.in';
-// Week 5 of the Cloudflare migration (see cloudflare/README.md).
-const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
+export const revalidate = 900;
 
 // weeklyIssue is a string (weekly_issue is a TEXT column in D1) -- typed
 // that way here, matching WeeklyClient.tsx's props.
-async function fetchWeeklyData(): Promise<{ articles: any[]; allIssues: string[]; currentIssue: string | null }> {
-  try {
-    const res = await fetch(WORKER_URL + '/articles?limit=500', { next: { revalidate: 300 } });
-    if (!res.ok) return { articles: [], allIssues: [], currentIssue: null };
-    const data = await res.json();
-    const docs = (data.documents || []).filter((d: any) => d.weeklyLive);
+// Only the current issue is cached: the 500 full stories it is picked from are too big to cache.
+const readWeekly = unstable_cache(
+  async () => {
+    const data = await getWorkerJson('/articles?limit=500');
+    const docs = ((data?.documents || []) as any[]).filter((d) => d.weeklyLive);
 
-    const issueNumbers = Array.from(new Set(docs.map((d: any) => d.weeklyIssue).filter(Boolean))).sort((a: any, b: any) => Number(b) - Number(a)) as string[];
-    const currentIssue = issueNumbers[0] || null;
-    const articles = docs.filter((d: any) => d.weeklyIssue === currentIssue);
+    const allIssues = Array.from(new Set(docs.map((d: any) => d.weeklyIssue).filter(Boolean))).sort((a: any, b: any) => Number(b) - Number(a)) as string[];
+    const currentIssue = allIssues[0] || null;
+    const articles = docs.filter((d: any) => d.weeklyIssue === currentIssue).map(stripViews);
 
-    return { articles, allIssues: issueNumbers, currentIssue };
-  } catch {
-    return { articles: [], allIssues: [], currentIssue: null };
-  }
-}
+    return { articles, allIssues, currentIssue };
+  },
+  ['weekly'],
+  { revalidate: LIST_SECONDS, tags: [FEED_TAG] },
+);
+const fetchWeeklyData = () => orEmptyAtBuild(readWeekly(), { articles: [] as any[], allIssues: [] as string[], currentIssue: null as string | null });
 
 export async function generateMetadata(): Promise<Metadata> {
   const { currentIssue } = await fetchWeeklyData();

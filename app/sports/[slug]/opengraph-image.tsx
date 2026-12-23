@@ -6,7 +6,10 @@ import { fetchTournament } from '@/lib/sports';
 export const alt = 'Tournament card';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
-export const revalidate = 300;
+export const revalidate = 900;
+export function generateStaticParams() {
+  return [];
+}
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

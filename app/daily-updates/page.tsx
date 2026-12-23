@@ -1,23 +1,15 @@
 import type { Metadata } from 'next';
 import DailyUpdatesPosterClient from '@/components/DailyUpdatesPosterClient';
+import { getFeed } from '@/lib/feed';
 
-// Week 36 of the Cloudflare migration (see cloudflare/README.md): reads
-// from the Worker/D1 instead of Appwrite directly -- the last of the
-// direct-Appwrite article reads.
-const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
+export const revalidate = 900;
+
 const SITE = 'https://khabardarjeeling.in';
 
 const OTHER_DISTRICTS = ['Kalimpong', 'Kurseong', 'Mirik', 'Siliguri'];
 
 async function fetchArticles(qs: string): Promise<any[]> {
-  try {
-    const res = await fetch(`${WORKER_URL}/articles?${qs}`, { next: { revalidate: 300 } });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.documents || [];
-  } catch {
-    return [];
-  }
+  return (await getFeed(qs)).documents;
 }
 
 export const metadata: Metadata = {

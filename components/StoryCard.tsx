@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import Byline, { timeAgo } from './Byline';
+import RelativeTime from './RelativeTime';
 import GenreTag from './GenreTag';
 
 interface Story {
@@ -105,7 +106,7 @@ export default function StoryCard({
           <div style={{ minWidth: 0 }}>
             {story.genre && <GenreTag genre={story.genre} />}
             <h3 className="kd-headline" style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: '15px', lineHeight: 1.3, margin: '3px 0 4px', color: 'var(--color-text)' }}>{story.title}</h3>
-            <div suppressHydrationWarning style={{ fontFamily: 'var(--font-sans)', fontSize: '11px', color: 'var(--color-text-muted)' }}>{story.publishedAt ? timeAgo(story.publishedAt) : ''}</div>
+            <div style={{ fontFamily: 'var(--font-sans)', fontSize: '11px', color: 'var(--color-text-muted)' }}>{story.publishedAt ? <RelativeTime iso={story.publishedAt} format={timeAgo} /> : ''}</div>
           </div>
         </div>
       </Link>
@@ -121,7 +122,7 @@ export default function StoryCard({
           <h3 className="kd-headline" style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: '18px', lineHeight: 1.3, margin: '4px 0 6px', color: 'var(--color-text)' }}>{story.title}</h3>
           <div style={{ fontFamily: 'var(--font-sans)', fontSize: '12px', color: 'var(--color-text-muted)' }}>
             {story.authorName && <span>By {story.authorName}</span>}
-            {story.publishedAt && <span suppressHydrationWarning>{story.authorName ? ' · ' : ''}{timeAgo(story.publishedAt)}</span>}
+            {story.publishedAt && <span>{story.authorName ? ' · ' : ''}<RelativeTime iso={story.publishedAt} format={timeAgo} /></span>}
           </div>
         </div>
         <div style={{ width: '120px', flexShrink: 0 }}>

@@ -4,12 +4,14 @@ import { notFound } from 'next/navigation';
 import StoryCard from '@/components/StoryCard';
 import SiteFooter from '@/components/SiteFooter';
 import { truncateChars } from '@/lib/textPreview';
-import { TOPICS, getTopic, matchesTopic } from '@/lib/topics';
+import { TOPICS, getTopic, matchesTopic, type Topic } from '@/lib/topics';
+import { unstable_cache } from 'next/cache';
+import { FEED_TAG, LIST_SECONDS, getWorkerJson, orEmptyAtBuild } from '@/lib/feed';
 
 const SITE = 'https://khabardarjeeling.in';
 const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
 
-export const revalidate = 600;
+export const revalidate = 900;
 
 export function generateStaticParams() {
   return TOPICS.map((t) => ({ slug: t.slug }));
@@ -35,17 +37,18 @@ function toStory(a: any) {
   };
 }
 
-// No text search in the article API, so scan the most recent 300 published
-// articles. Cached for 10 minutes like the rest of the page.
-async function fetchRecentArticles(): Promise<any[]> {
-  try {
-    const res = await fetch(WORKER_URL + '/articles?limit=300', { next: { revalidate: 600 } });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.documents || [];
-  } catch {
-    return [];
-  }
+// No text search in the article API, so scan the most recent 300 published articles. Only the
+// matches, as cards, are cached: the 300 full stories are far too big to store on every refresh.
+function fetchTopicStories(topic: Topic) {
+  const read = unstable_cache(
+    async () => {
+      const data = await getWorkerJson('/articles?limit=300');
+      return ((data?.documents || []) as any[]).filter((a) => matchesTopic(a, topic)).slice(0, 40).map(toStory);
+    },
+    ['topic', topic.slug],
+    { revalidate: LIST_SECONDS, tags: [FEED_TAG] },
+  );
+  return orEmptyAtBuild(read(), []);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -71,7 +74,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
   const topic = getTopic(slug);
   if (!topic) notFound();
 
-  const articles = (await fetchRecentArticles()).filter((a) => matchesTopic(a, topic)).slice(0, 40);
+  const articles = await fetchTopicStories(topic);
   const [lead, ...rest] = articles;
 
   const breadcrumbLd = {

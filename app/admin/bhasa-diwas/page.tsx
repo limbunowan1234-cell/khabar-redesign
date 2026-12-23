@@ -53,7 +53,7 @@ export default function BhasaDiwasAdminPage() {
 
   async function loadSubmissions() {
     try {
-      const res = await fetch('/api/bhasa-diwas/submissions?category=all');
+      const res = await fetch('/api/bhasa-diwas/submissions?category=all&fresh=' + Date.now()) // skip the public edge cache;
       const data = await res.json();
       setSubmissions(data.submissions || []);
     } catch (err) {

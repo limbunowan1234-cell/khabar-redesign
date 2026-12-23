@@ -3,6 +3,9 @@ const SITE = 'https://khabardarjeeling.in';
 // Week 6 of the Cloudflare migration (see cloudflare/README.md).
 const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
 
+// Built on request and kept in Vercel's edge cache, so it costs no ISR writes.
+export const dynamic = 'force-dynamic';
+
 // Google News only considers articles from the last 48 hours.
 const NEWS_WINDOW_MS = 48 * 60 * 60 * 1000;
 // If nothing is that fresh, list the latest few anyway so <urlset> is never
@@ -39,7 +42,7 @@ function dateOf(a: any): number {
 // result the same way as a real empty result.
 async function getArticles(limit: number): Promise<{ articles: any[]; ok: boolean }> {
   try {
-    const res = await fetch(WORKER_URL + '/articles?limit=' + limit, { next: { revalidate: 600 } });
+    const res = await fetch(WORKER_URL + '/articles?limit=' + limit, { cache: 'no-store' });
     if (!res.ok) {
       console.error('news-sitemap: Worker returned', res.status);
       return { articles: [], ok: false };
@@ -88,8 +91,9 @@ export async function GET() {
   return new Response(xml, {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=0, must-revalidate',
       // Never freeze a failed Worker fetch (or an empty result) into the cache.
-      'Cache-Control': ok && items.length ? 's-maxage=600, stale-while-revalidate' : 'no-store',
+      ...(ok && items.length ? { 'Vercel-CDN-Cache-Control': 'max-age=900, stale-while-revalidate=86400' } : {}),
     },
   });
 }

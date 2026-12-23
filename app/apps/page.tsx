@@ -9,9 +9,8 @@ const SITE = 'https://khabardarjeeling.in';
 
 async function fetchApps(): Promise<DownloadItem[]> {
   try {
-    // Short revalidate so a freshly approved app shows up within a minute,
-    // without every visitor hitting the Worker.
-    const res = await fetch(WORKER_URL + '/downloads?limit=200', { next: { revalidate: 60 } });
+    // Rebuilt every 15 minutes at most; download counts change on every rebuild.
+    const res = await fetch(WORKER_URL + '/downloads?limit=200', { next: { revalidate: 900, tags: ['apps'] } });
     if (!res.ok) return [];
     const data = await res.json();
     return data.documents || [];

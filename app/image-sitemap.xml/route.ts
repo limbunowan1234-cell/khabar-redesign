@@ -19,7 +19,7 @@ function getImageUrl(a: any): string {
 // gets frozen into the public response for the full cache window.
 async function getArticles(): Promise<{ articles: any[]; ok: boolean }> {
   try {
-    const res = await fetch(WORKER_URL + '/articles?limit=1000', { next: { revalidate: 3600 } });
+    const res = await fetch(WORKER_URL + '/articles?limit=1000', { cache: 'no-store' });
     if (!res.ok) {
       console.error('image-sitemap: Worker returned', res.status);
       return { articles: [], ok: false };
@@ -63,9 +63,9 @@ export async function GET() {
   return new Response(xml, {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
-      // Only cache a result we know is real -- a failed Worker fetch must
-      // never get frozen into the public response for an hour.
-      'Cache-Control': ok ? 's-maxage=3600, stale-while-revalidate' : 'no-store',
+      'Cache-Control': 'public, max-age=0, must-revalidate',
+      // Never freeze a failed Worker fetch (or an empty result) into the cache.
+      ...(ok ? { 'Vercel-CDN-Cache-Control': 'max-age=3600, stale-while-revalidate=86400' } : {}),
     },
   });
 }

@@ -1,6 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
+    // Vercel counts each width of each picture as a transformation, so offer only the few the
+    // layouts need (the defaults make up to eight), and keep each result for a month.
+    deviceSizes: [640, 828, 1200],
+    imageSizes: [96, 384],
+    minimumCacheTTL: 2678400,
     remotePatterns: [
       {
         protocol: 'https',
@@ -39,6 +44,20 @@ const nextConfig = {
       { source: '/cf-auth/:path*', destination: 'https://api.khabardarjeeling.in/:path*' },
       { source: '/cf-worker/:path*', destination: 'https://khabar-worker.limbunowan1234.workers.dev/:path*' },
     ];
+  },
+  // The public story lists the browser asks for on every visit are answered by Vercel's edge for a
+  // minute. Only those exact query shapes, never a signed-in request, and never /cf-auth.
+  async headers() {
+    const publicFeed = (key, value) => ({
+      source: '/cf-worker/articles',
+      has: [{ type: 'query', key, value }],
+      missing: [{ type: 'header', key: 'authorization' }],
+      headers: [
+        { key: 'x-vercel-enable-rewrite-caching', value: '1' },
+        { key: 'Vercel-CDN-Cache-Control', value: 'max-age=60, stale-while-revalidate=300' },
+      ],
+    });
+    return [publicFeed('fields', '(card|min)'), publicFeed('kind', 'flash')];
   },
   // People type /app when looking for the app store at /apps; send them there
   // instead of a 404.

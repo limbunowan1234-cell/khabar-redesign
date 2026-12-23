@@ -11,7 +11,11 @@ import {
 } from '@/lib/sports';
 import s from '../../../Sports.module.css';
 
-export const revalidate = 60;
+export const revalidate = 900;
+// Built on first visit, then served from the cache.
+export function generateStaticParams() {
+  return [];
+}
 
 export async function generateMetadata({ params }: PageProps<'/sports/[slug]/match/[no]'>): Promise<Metadata> {
   const { slug, no } = await params;

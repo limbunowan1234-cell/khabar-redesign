@@ -5,7 +5,10 @@ import { fetchMatch } from '@/lib/sports';
 
 // GET /sports/<slug>/match/<no>/card -> a 1080x1350 poster (Instagram
 // portrait size) to download and post. Same design as the link preview.
-export const revalidate = 60;
+export const revalidate = 900;
+export function generateStaticParams() {
+  return [];
+}
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string; no: string }> }) {
   const { slug, no } = await params;
@@ -14,5 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const img = new ImageResponse(matchCard(d, 1080, 1350), { width: 1080, height: 1350, fonts: await sportsFonts() });
   const headers = new Headers(img.headers);
   headers.set('Content-Disposition', `inline; filename="${slug}-match-${d.match.matchNo}.png"`);
+  // ImageResponse says "keep for a year", which would hand a reader yesterday's score.
+  headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
   return new Response(img.body, { status: 200, headers });
 }

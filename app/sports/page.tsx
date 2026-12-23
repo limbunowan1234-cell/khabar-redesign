@@ -3,10 +3,11 @@ import Link from 'next/link';
 import SportsFooter from '@/components/sports/SportsFooter';
 import NewsGrid from '@/components/sports/NewsGrid';
 import { SportsBar } from '@/components/sports/ui';
-import { fetchSportsNews, fetchTournaments, fmtDate, imgUrl, SITE, T_STATUS_LABEL } from '@/lib/sports';
+import { fetchTournaments, fmtDate, imgUrl, SITE, T_STATUS_LABEL } from '@/lib/sports';
+import { fetchSportsNews } from '@/lib/sportsNews';
 import s from './Sports.module.css';
 
-export const revalidate = 60;
+export const revalidate = 900;
 
 export const metadata: Metadata = {
   title: 'Khabar Sports: Darjeeling Hills Sports News, Fixtures & Results',

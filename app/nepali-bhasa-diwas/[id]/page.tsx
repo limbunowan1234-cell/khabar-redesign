@@ -17,9 +17,15 @@ function clean(text: string, max = 150): string {
   return t.length > max ? t.slice(0, max).trim() + '...' : t;
 }
 
+export const revalidate = 3600;
+// Built on first visit, then served from the cache.
+export function generateStaticParams() {
+  return [];
+}
+
 async function fetchSubmission(id: string): Promise<any> {
   try {
-    const res = await fetch(WORKER_URL + '/bhasa-diwas/submissions/' + encodeURIComponent(id), { next: { revalidate: 300 } });
+    const res = await fetch(WORKER_URL + '/bhasa-diwas/submissions/' + encodeURIComponent(id), { next: { revalidate: 3600 } });
     if (!res.ok) return null;
     return await res.json();
   } catch {

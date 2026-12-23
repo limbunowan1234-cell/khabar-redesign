@@ -10,7 +10,7 @@ export async function GET() {
     const res = await fetch(WORKER_URL + '/bhasa-diwas/winners');
     if (!res.ok) throw new Error('Worker read failed');
     const data = await res.json();
-    return NextResponse.json(data);
+    return NextResponse.json(data, { headers: { 'Vercel-CDN-Cache-Control': 'max-age=600, stale-while-revalidate=3600' } });
   } catch (error) {
     console.error('Winners fetch error:', error);
     return NextResponse.json({ documents: [] }, { status: 500 });

@@ -6,13 +6,19 @@ const SITE = 'https://khabardarjeeling.in';
 // Week 43 of the Cloudflare migration (see cloudflare/README.md).
 const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
 
+export const revalidate = 900;
+// Built on first visit, then served from the cache.
+export function generateStaticParams() {
+  return [];
+}
+
 function getImageUrl(fileId: string): string {
   return WORKER_URL + '/cdn/articles/' + fileId;
 }
 
 async function fetchAllPhotos(): Promise<any[]> {
   try {
-    const res = await fetch(WORKER_URL + '/photography?limit=100', { next: { revalidate: 300 } });
+    const res = await fetch(WORKER_URL + '/photography?limit=100', { next: { revalidate: 900 } });
     if (!res.ok) return [];
     const data = await res.json();
     return data.documents || [];

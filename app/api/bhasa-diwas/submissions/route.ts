@@ -23,7 +23,8 @@ export async function GET(req: NextRequest) {
       submissions: data.documents || [],
       userVotes,
       total: data.total || 0
-    });
+      // A request naming a user is personal and is never cached.
+    }, userId || !res.ok ? undefined : { headers: { 'Vercel-CDN-Cache-Control': 'max-age=60, stale-while-revalidate=300' } });
   } catch (error) {
     console.error('Submissions fetch error:', error);
     return NextResponse.json(

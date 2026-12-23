@@ -1,7 +1,8 @@
 ﻿import type { Metadata } from 'next';
 import HomeClient from './HomeClient';
 import OrgJsonLd from '@/components/OrgJsonLd';
-import { truncateChars } from '@/lib/textPreview';
+import { truncateChars, truncateWords } from '@/lib/textPreview';
+import { getFeed } from '@/lib/feed';
 import type { BulletinVideo } from '@/components/GorkhaTVSection';
 import { STATIONS, toStationStory, type StationData } from '@/lib/stations';
 import type { HomeAppeal } from '@/components/HomeAppeals';
@@ -13,9 +14,11 @@ const SITE = 'https://khabardarjeeling.in';
 const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
 
 // Served from Vercel's cache and regenerated in the background at most once
-// a minute. Reading headers() (the old user-agent sniff) forced a full
+// every 15 minutes (publishing refreshes it sooner, see app/api/revalidate).
+// No fetch below may use a shorter time, or it shortens the whole page's.
+// Reading headers() (the old user-agent sniff) forced a full
 // server render on every request -- ~2s TTFB, Cache-Control: no-store.
-export const revalidate = 60;
+export const revalidate = 900;
 
 export const metadata: Metadata = {
   // absolute: skips the layout's "%s | Khabar Darjeeling" template so the brand isn't repeated.
@@ -29,15 +32,32 @@ function clean(text: string, max = 160): string {
   return truncateChars(text.replace(/<[^>]*>/g, ' '), max);
 }
 
+// Only what the home page shows: the whole story body was most of the page's weight.
+// The browser loads the full list itself once the page is open (app/HomeClient.tsx).
+const toHomeCard = (a: any) => ({
+  $id: a.$id,
+  $createdAt: a.$createdAt,
+  publishedAt: a.publishedAt,
+  slug: a.slug,
+  title: a.title,
+  category: a.category,
+  genre: a.genre,
+  locationDistrict: a.locationDistrict,
+  location: a.location,
+  imageFileId: a.imageFileId,
+  youtube_id: a.youtube_id,
+  submitterName: a.submitterName,
+  authorName: a.authorName,
+  isBreaking: a.isBreaking,
+  isFeatured: a.isFeatured,
+  wordCount: a.wordCount,
+  // the longest preview on the page is 65 words
+  content: truncateWords(a.content || a.summary || '', 66),
+});
+
 async function fetchLatestArticles(): Promise<any[]> {
-  try {
-    const res = await fetch(WORKER_URL + '/articles?limit=30', { next: { revalidate: 300 } });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.documents || [];
-  } catch {
-    return [];
-  }
+  const { documents } = await getFeed('limit=30');
+  return documents.map(toHomeCard);
 }
 
 // GorkhaTV (gorkhatv.site) is the same publisher's YouTube discovery
@@ -46,7 +66,7 @@ async function fetchLatestArticles(): Promise<any[]> {
 // client-side one from GorkhaTVSection.
 async function fetchBulletinVideos(): Promise<BulletinVideo[]> {
   try {
-    const res = await fetch('https://gorkhatv.site/api/genre/news', { next: { revalidate: 600 } });
+    const res = await fetch('https://gorkhatv.site/api/genre/news', { next: { revalidate: 3600 } });
     if (!res.ok) return [];
     const data = await res.json();
     const trending = (data.trending || []).slice(0, 4);
@@ -76,15 +96,8 @@ async function fetchBulletinVideos(): Promise<BulletinVideo[]> {
 // would never appear in the newest-30 list.
 async function fetchStationData(): Promise<StationData> {
   const entries = await Promise.all(STATIONS.map(async (s) => {
-    try {
-      const res = await fetch(WORKER_URL + '/articles?district=' + encodeURIComponent(s.name) + '&limit=8', { next: { revalidate: 300 } });
-      if (!res.ok) return [s.name, { total: 0, stories: [] }] as const;
-      const data = await res.json();
-      const docs = data.documents || [];
-      return [s.name, { total: data.total || docs.length, stories: docs.map(toStationStory) }] as const;
-    } catch {
-      return [s.name, { total: 0, stories: [] }] as const;
-    }
+    const { documents, total } = await getFeed('district=' + encodeURIComponent(s.name) + '&limit=8');
+    return [s.name, { total, stories: documents.map(toStationStory) }] as const;
   }));
   return Object.fromEntries(entries);
 }
@@ -92,7 +105,7 @@ async function fetchStationData(): Promise<StationData> {
 // Open Family Reunion appeals (only cases switched public with consent).
 async function fetchAppeals(): Promise<HomeAppeal[]> {
   try {
-    const res = await fetch((process.env.NEXT_PUBLIC_WORKER_API || WORKER_URL) + '/reunion/public', { next: { revalidate: 60 } });
+    const res = await fetch((process.env.NEXT_PUBLIC_WORKER_API || WORKER_URL) + '/reunion/public', { next: { revalidate: 900 } });
     if (!res.ok) return [];
     const data = await res.json();
     return data.appeals || [];
@@ -103,7 +116,7 @@ async function fetchAppeals(): Promise<HomeAppeal[]> {
 
 // Live news trackers (only ones an editor has switched on for the home page).
 async function fetchTrackers(): Promise<Tracker[]> {
-  const data = await fetchTracker('/home');
+  const data = await fetchTracker('/home', 900);
   return data?.trackers || [];
 }
 
