@@ -187,7 +187,7 @@ export default function ProfilePage() {
 
           // Load FAVORITES (liked articles)
           try {
-            const likesRes = await fetch(WORKER_URL + '/likes?userId=' + encodeURIComponent(userData.$id));
+            const likesRes = await fetch(WORKER_URL + '/likes?userId=' + encodeURIComponent(userData.$id), authFetchInit);
             if (likesRes.ok) {
               const ld = await likesRes.json();
               // The Worker's userId= form still includes comment-likes

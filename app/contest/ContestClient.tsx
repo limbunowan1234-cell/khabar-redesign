@@ -94,8 +94,9 @@ export default function ContestClient({ initialEntries = [] }: { initialEntries?
     try {
       const likesMap: Record<string, number> = {};
       const userLiked = new Set<string>();
+      const token = uid ? await getWorkerAuthToken() : null;
       await Promise.all(comments.map(async (c: any) => {
-        const likes = await getCommentLikes(c.$id);
+        const likes = await getCommentLikes(c.$id, token);
         likesMap[c.$id] = likes.length;
         if (uid && likes.some((l: any) => l.userId === uid)) userLiked.add(c.$id);
       }));

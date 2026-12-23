@@ -539,7 +539,8 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
       setLoading(false);
       const cms = await fetchComments(id);
       setComments(cms);
-      const likes = await getArticleLikes(id);
+      const token = user ? await getWorkerAuthToken() : null;
+      const likes = await getArticleLikes(id, token);
       setLikeCount(likes.length);
       if (user) {
         setLiked(likes.some((l: any) => l.userId === user.$id));
@@ -549,7 +550,7 @@ export default function ArticleClient({ initialArticle, initialRelated = NO_RELA
           const likesMap: Record<string, number> = {};
           const userLiked = new Set<string>();
           for (const c of cms) {
-            const clikes = await getCommentLikes(c.$id);
+            const clikes = await getCommentLikes(c.$id, token);
             likesMap[c.$id] = clikes.length;
             if (clikes.some((l: any) => l.userId === user.$id)) {
               userLiked.add(c.$id);

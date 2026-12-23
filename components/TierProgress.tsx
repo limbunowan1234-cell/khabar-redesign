@@ -1,5 +1,6 @@
 ﻿'use client';
 import { useState, useEffect } from 'react';
+import { getWorkerAuthToken } from '@/lib/appwrite';
 
 // Week 8 of the Cloudflare migration (see cloudflare/README.md): articles,
 // likes, and comments all read from the Worker now.
@@ -26,7 +27,9 @@ export default function TierProgress({ userId }: { userId: string }) {
         const articleIds = (articlesData.documents || []).map((a: any) => a.$id);
         if (articleIds.length === 0) { if (alive) { setScore(0); setLoading(false); } return; }
 
-        const likesRes = await fetch(WORKER_URL + '/likes?userId=' + encodeURIComponent(userId));
+        const token = await getWorkerAuthToken();
+        const likesRes = await fetch(WORKER_URL + '/likes?userId=' + encodeURIComponent(userId),
+          token ? { headers: { Authorization: 'Bearer ' + token } } : undefined);
         const likesData = likesRes.ok ? await likesRes.json() : { documents: [] };
         const userLikes = likesData.documents.filter((l: any) => articleIds.includes(l.articleId)).length;
 
