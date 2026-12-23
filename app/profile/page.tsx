@@ -5,6 +5,7 @@ import AuthorBadge from '@/components/AuthorBadge';
 import TierProgress from '@/components/TierProgress';
 import { computeContestRankings, rankToCertRank, CONTEST_VOTE_CUTOFF_MS } from '@/lib/certRanking';
 import { getWorkerAuthToken } from '@/lib/appwrite';
+import { useAuthStore } from '@/lib/authStore';
 import { generateCertificateBlob, downloadBlob } from '@/lib/certGenerator';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -42,6 +43,7 @@ function getImageUrl(a: any): string {
 
 export default function ProfilePage() {
   const router = useRouter();
+  const logOut = useAuthStore((s) => s.logOut);
   const [user, setUser] = useState<any>(null);
   const [certState, setCertState] = useState<{ live: boolean; myEntry: any; rank: number; downloadCount: number } | null>(null);
   const [certDownloading, setCertDownloading] = useState(false);
@@ -215,7 +217,13 @@ export default function ProfilePage() {
   }, []);
 
   async function handleLogout() {
-    await fetch(ENDPOINT + '/account/sessions/current', { method: 'DELETE', headers: H, credentials: 'include' }).catch(() => {});
+    try {
+      await logOut();
+    } catch {
+      // Stay here: leaving the page would look like a logout that did not happen.
+      alert('Could not log out. Check your connection and try again.');
+      return;
+    }
     router.push('/');
   }
 
