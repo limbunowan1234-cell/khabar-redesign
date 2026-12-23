@@ -36,8 +36,9 @@ import { trackers, runTrackerAutoUpdate } from './routes/trackers';
 import { partnerNews } from './routes/partnerNews';
 import { ghumti, runGhumtiBulletins } from './routes/ghumti';
 import { sports } from './routes/sports';
+import { notifySite, revalidateSite } from './lib/revalidate';
 
-type Bindings = { DB: D1Database; IMAGES: R2Bucket; REUNION_PRIVATE: R2Bucket; AUTH_JWT_SECRET: string; AI: Ai; TURNSTILE_SECRET?: string; GHUMTI_AI_MOCK?: string; TRACKER_AI_MOCK?: string };
+type Bindings = { DB: D1Database; IMAGES: R2Bucket; REUNION_PRIVATE: R2Bucket; AUTH_JWT_SECRET: string; AI: Ai; TURNSTILE_SECRET?: string; GHUMTI_AI_MOCK?: string; TRACKER_AI_MOCK?: string; REVALIDATE_SECRET?: string };
 
 // Mirrors components/WeatherWidget.tsx's CITIES and components/
 // WeatherWarning.tsx's getSeverity() in the Next.js app -- duplicated
@@ -75,6 +76,9 @@ app.use('*', cors({
   origin: ['https://khabardarjeeling.in', 'https://www.khabardarjeeling.in', 'http://localhost:3000'],
   credentials: true,
 }));
+
+// Rebuilds the website's pages after a successful write (see lib/revalidate.ts).
+app.use('*', revalidateSite);
 
 app.get('/', (c) => c.json({ ok: true, service: 'khabar-worker', phase: 2 }));
 app.route('/auth', auth);
@@ -208,7 +212,7 @@ export default {
       ctx.waitUntil(
         env.DB.prepare(
           "UPDATE articles SET weekly_live = 1, updated_at = datetime('now') WHERE is_weekly_pick = 1 AND weekly_live = 0"
-        ).run()
+        ).run().then((r) => (r.meta.changes ? notifySite(env.REVALIDATE_SECRET, { kind: 'article' }) : undefined))
       );
       return;
     }
