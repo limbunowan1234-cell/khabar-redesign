@@ -84,8 +84,13 @@ function trackerOut(t: Row, latest: Row | null, articleCount?: number) {
     updatedAt: t.updated_at,
   };
 }
-const LATEST_SQL = `SELECT u.*, a.slug AS article_slug FROM news_tracker_updates u LEFT JOIN articles a ON a.id = u.article_id
+const latestSql = (join: string) => `SELECT u.*, a.slug AS article_slug FROM news_tracker_updates u LEFT JOIN articles a ON ${join}
   WHERE u.tracker_id = ? AND u.deleted_at IS NULL ORDER BY u.happened_on DESC, u.created_at DESC`;
+// Public pages get an article slug only while that article is published (a
+// slug carries the headline). The staff list keeps it either way, because the
+// entry editor pre-fills its article field from it.
+const LATEST_SQL = latestSql("a.id = u.article_id AND a.status = 'published'");
+const STAFF_LATEST_SQL = latestSql('a.id = u.article_id');
 
 // Published articles whose title, deck or body contain any match term.
 async function linkedArticles(db: D1Database, t: Row, limit = 30): Promise<Row[]> {
@@ -162,7 +167,7 @@ trackers.get('/admin/all', async (c) => {
   const { results } = await c.env.DB.prepare('SELECT * FROM news_trackers ORDER BY status, updated_at DESC').all<Row>();
   const out = await Promise.all(results.map(async (t) => {
     const [{ results: ups }, views] = await Promise.all([
-      c.env.DB.prepare(LATEST_SQL).bind(t.id).all<Row>(),
+      c.env.DB.prepare(STAFF_LATEST_SQL).bind(t.id).all<Row>(),
       viewStats(c.env.DB, t.id).catch(() => null),
     ]);
     return { ...trackerOut(t, ups[0] || null), views, updates: ups.map((u) => ({ ...updateOut(u, t), createdByName: u.created_by_name })) };
