@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
+import { verifyUser, isAdmin } from '../lib/auth';
 
-type Bindings = { DB: D1Database };
+type Bindings = { DB: D1Database; AUTH_JWT_SECRET: string };
 
 export const analytics = new Hono<{ Bindings: Bindings }>();
 
@@ -23,11 +24,12 @@ analytics.post('/events', async (c) => {
   return c.json({ ok: true });
 });
 
-// GET /analytics/events?since=<iso> -- not private (visitor ids, not
-// account identities), and only ever called server-to-server from the
-// already admin-gated app/api/admin/analytics/route.ts, same trust level
-// as every other public GET on this Worker.
+// GET /analytics/events?since=<iso> -- admin only: rows carry account ids
+// and reading history. app/api/admin/analytics/route.ts forwards the
+// signed-in admin's JWT.
 analytics.get('/events', async (c) => {
+  const user = await verifyUser(c.req.raw, c.env);
+  if (!isAdmin(user)) return c.json({ error: 'Admin access required' }, 403);
   const since = c.req.query('since');
   if (!since) return c.json({ error: 'since is required' }, 400);
   const { results } = await c.env.DB

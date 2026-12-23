@@ -131,7 +131,11 @@ export async function toggleArticleLike(articleId: string, userId: string) {
 }
 
 export async function getUserBookmarks(userId: string) {
-  const res = await fetch(`${WORKER_URL}/bookmarks?userId=${encodeURIComponent(userId)}`);
+  const token = await getWorkerAuthToken();
+  if (!token) return [];
+  const res = await fetch(`${WORKER_URL}/bookmarks?userId=${encodeURIComponent(userId)}`, {
+    headers: { Authorization: 'Bearer ' + token },
+  });
   if (!res.ok) return [];
   const data = await res.json();
   return data.documents || [];
@@ -145,7 +149,7 @@ export async function toggleBookmark(articleId: string, userId: string) {
   if (!token) throw new Error('Not authenticated');
   const headers = { Authorization: 'Bearer ' + token };
 
-  const checkRes = await fetch(`${WORKER_URL}/bookmarks?userId=${encodeURIComponent(userId)}&articleId=${encodeURIComponent(articleId)}`);
+  const checkRes = await fetch(`${WORKER_URL}/bookmarks?userId=${encodeURIComponent(userId)}&articleId=${encodeURIComponent(articleId)}`, { headers });
   const { documents } = checkRes.ok ? await checkRes.json() : { documents: [] };
   const existing = (documents || [])[0];
 

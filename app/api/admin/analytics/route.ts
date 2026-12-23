@@ -3,9 +3,16 @@ import { checkAdminJwt } from '@/lib/serverAuth';
 
 const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
 
-async function fetchEventsSince(sinceIso: string): Promise<any[]> {
-  const res = await fetch(`${WORKER_URL}/analytics/events?since=${encodeURIComponent(sinceIso)}`, { cache: 'no-store' });
-  if (!res.ok) return [];
+// Admin-only on the Worker, so the caller's own admin token is forwarded.
+async function fetchEventsSince(sinceIso: string, jwt: string): Promise<any[]> {
+  const res = await fetch(`${WORKER_URL}/analytics/events?since=${encodeURIComponent(sinceIso)}`, {
+    headers: { Authorization: 'Bearer ' + jwt },
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    console.error('analytics: events request failed with status', res.status);
+    return [];
+  }
   const data = await res.json();
   return data.documents || [];
 }
@@ -83,7 +90,7 @@ export async function GET(req: NextRequest) {
     const thirtyDaysAgoIso = thirtyDaysAgo.toISOString();
 
     const [events, articles, accountStats] = await Promise.all([
-      fetchEventsSince(thirtyDaysAgoIso).catch((err) => {
+      fetchEventsSince(thirtyDaysAgoIso, jwt!).catch((err) => {
         console.error('analytics: failed to load events', err);
         return [] as any[];
       }),
