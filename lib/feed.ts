@@ -14,7 +14,8 @@ export const FEED_TAG = 'feed';
 export const articleTag = (idOrSlug: string) => 'article:' + idOrSlug;
 
 export const LIST_SECONDS = 900;
-export const ARTICLE_SECONDS = 3600;
+// A day: the Worker asks for a rebuild as soon as a story changes, so this is only the fallback.
+export const ARTICLE_SECONDS = 86400;
 
 export function stripViews<T extends Record<string, any>>(a: T): T {
   const rest = { ...a };

@@ -1,11 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
-    // Vercel counts each width of each picture as a transformation, so offer only the few the
-    // layouts need (the defaults make up to eight), and keep each result for a month.
-    deviceSizes: [640, 828, 1200],
-    imageSizes: [96, 384],
-    minimumCacheTTL: 2678400,
+    // Pictures are loaded straight from where they are stored (the Worker's CDN, YouTube) and are
+    // not resized by Vercel: the Hobby plan stops serving new pictures after 5K resizes a month.
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: 'https',

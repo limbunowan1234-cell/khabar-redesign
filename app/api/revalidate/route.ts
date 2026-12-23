@@ -6,7 +6,8 @@ import { FEED_TAG, articleTag } from '@/lib/feed';
 // POST /api/revalidate  -- rebuild the pages affected by a change, straight away.
 //
 //   header  x-revalidate-secret: <REVALIDATE_SECRET>
-//   body    {"kind":"article","id":"...","slug":"..."}   published, edited or deleted a story
+//   body    {"kind":"article","id":"...","slug":"..."}   published or edited a story
+//           ...plus "removed": true when it was deleted or unpublished
 //           {"kind":"sports" | "trackers" | "roads" | "apps"}
 //
 // Meant to be called by the Cloudflare Worker after a successful write. Without the
@@ -31,6 +32,8 @@ export async function POST(req: Request) {
   if (kind === 'article') {
     for (const ref of [body.id, body.slug]) if (typeof ref === 'string' && ref) tags.push(articleTag(ref));
     revalidatePath('/sitemap.xml');
+    // A story taken down must also leave the related cards on other articles.
+    if (body.removed === true) tags.push('related');
   }
   // expire: 0 -- the next visitor gets the new page, not the old one one more time.
   for (const tag of tags) revalidateTag(tag, { expire: 0 });
