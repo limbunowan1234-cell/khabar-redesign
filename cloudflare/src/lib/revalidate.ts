@@ -6,7 +6,7 @@ import type { Context, Next } from 'hono';
 
 const ENDPOINT = 'https://khabardarjeeling.in/api/revalidate';
 
-export type Change = { kind: 'article' | 'sports' | 'trackers' | 'roads' | 'apps'; id?: string; slug?: string };
+export type Change = { kind: 'article' | 'sports' | 'trackers' | 'roads' | 'apps'; id?: string; slug?: string; removed?: boolean };
 
 export async function notifySite(secret: string | undefined, change: Change): Promise<void> {
   if (!secret) return;
@@ -71,12 +71,14 @@ export async function revalidateSite(c: Context<any>, next: Next) {
 
   let changes: Change[] = [];
   if (stories) {
+    // Hono keeps the parsed body, so reading it again after the handler is safe.
+    const body: any = method === 'DELETE' ? null : await c.req.json().catch(() => null);
     if (path === '/articles') {
-      // Hono keeps the parsed body, so reading it again after the handler is safe.
-      const body: any = await c.req.json().catch(() => null);
       changes = [{ kind: 'article', id: body?.id, slug: body?.slug }];
     } else {
-      changes = stories.map((s) => ({ kind: 'article' as const, id: s.id, slug: s.slug || undefined }));
+      // Deleted, withdrawn or moved out of "published": it has to leave other pages too.
+      const removed = method === 'DELETE' || CONSENT.test(path) || (!!body?.status && body.status !== 'published');
+      changes = stories.map((s) => ({ kind: 'article' as const, id: s.id, slug: s.slug || undefined, ...(removed && { removed }) }));
     }
   } else {
     const section = SECTIONS.find(([pattern]) => pattern.test(path));

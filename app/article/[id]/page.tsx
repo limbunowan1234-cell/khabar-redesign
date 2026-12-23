@@ -27,7 +27,7 @@ function clean(text: string, max = 155): string {
 }
 
 // Publishing or editing refreshes a story straight away (app/api/revalidate); this is the fallback.
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 // Empty list: nothing prebuilt at deploy time, but each article is cached the
 // first time it's requested instead of being rendered on every visit.
@@ -38,7 +38,7 @@ export async function generateStaticParams() {
 // Related stories have their own tag: publishing one story must not expire every article page.
 async function fetchList(query: string): Promise<any[]> {
   try {
-    return (await getFeed(query, 3600, 'related')).documents;
+    return (await getFeed(query, 86400, 'related')).documents;
   } catch {
     return [];
   }
@@ -118,7 +118,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const decodedId = decodeURIComponent(id);
   const a = await getArticle(decodedId);
-  const [related, trackerData] = a ? await Promise.all([fetchRelated(a), fetchTracker('/for-article/' + encodeURIComponent(a.$id), 3600)]) : [[], null];
+  const [related, trackerData] = a ? await Promise.all([fetchRelated(a), fetchTracker('/for-article/' + encodeURIComponent(a.$id), 86400)]) : [[], null];
 
   const jsonLd = a ? {
     '@context': 'https://schema.org',
