@@ -36,21 +36,67 @@ export async function generateMetadata({ params }: PageProps<'/sports/[slug]'>):
 
 function BracketMatch({ m, teams, slug }: { m: Match; teams: Map<string, Team>; slug: string }) {
   const won = winnerSide(m);
+  const scored = hasScore(m);
   const row = (side: 'home' | 'away') => {
     const id = side === 'home' ? m.homeTeamId : m.awayTeamId;
+    const label = side === 'home' ? m.homeLabel : m.awayLabel;
     const score = side === 'home' ? m.homeScore : m.awayScore;
     const pens = side === 'home' ? m.homePens : m.awayPens;
+    const team = id ? teams.get(id) : null;
     return (
-      <span className={s.bmRow} style={won && won !== side ? { opacity: 0.5 } : won === side ? { color: 'var(--neon)' } : undefined}>
-        <span>{teamName(teams, id, side === 'home' ? m.homeLabel : m.awayLabel)}</span>
-        <b>{hasScore(m) ? (score ?? 0) + (pens != null ? ` (${pens})` : '') : ''}</b>
+      <span className={`${s.bmRow} ${won && won !== side ? s.bmLose : ''} ${won === side ? s.bmWin : ''}`}>
+        <Crest team={team} label={label || undefined} />
+        <span className={s.bmName}>{teamName(teams, id, label)}</span>
+        <b>{scored ? (score ?? 0) + (pens != null ? ` (${pens})` : '') : ''}</b>
       </span>
     );
   };
+  const when = m.kickoff ? fmtKickoff(m.kickoff) : 'Date to be announced';
   return (
-    <Link href={`/sports/${slug}/match/${m.matchNo}`} className={s.bm} aria-label={`Match ${m.matchNo}`}>
+    <Link href={`/sports/${slug}/match/${m.matchNo}`} className={`${s.bm} ${m.round === 'Final' ? s.bmFinal : ''} ${m.status === 'live' ? s.bmLive : ''}`} aria-label={`Match ${m.matchNo}`}>
+      <span className={s.bmHead}>
+        <span>{m.round === 'Final' ? '🏆 Final' : `M${m.matchNo} · ${m.round || ''}`}</span>
+        <span>{m.status === 'live' ? '● Live' : m.status === 'ft' ? 'FT' : ''}</span>
+      </span>
       {row('home')}{row('away')}
+      <span className={s.bmWhen}>{when}</span>
     </Link>
+  );
+}
+
+// The knockout tree, read from the "Winner M12" labels each match keeps,
+// rooted at the last match. Null when the labels don't link every match,
+// so the page falls back to plain round columns.
+type BNode = { m: Match; kids: BNode[] };
+function bracketTree(ko: Match[]): BNode | null {
+  if (ko.length < 2) return null;
+  const byNo = new Map(ko.map((m) => [m.matchNo, m]));
+  const root = ko.reduce((a, b) => (b.matchNo > a.matchNo ? b : a));
+  const seen = new Set<number>();
+  const build = (m: Match): BNode => {
+    seen.add(m.matchNo);
+    const kids: BNode[] = [];
+    for (const l of [m.homeLabel, m.awayLabel]) {
+      const n = Number(/winner\s*(?:of\s*)?(?:match\s*|m)(\d+)/i.exec(l || '')?.[1]);
+      const f = byNo.get(n);
+      if (f && !seen.has(n) && f.matchNo < m.matchNo) kids.push(build(f));
+    }
+    return { m, kids };
+  };
+  const tree = build(root);
+  return seen.size === ko.length ? tree : null;
+}
+
+function BracketNode({ n, teams, slug }: { n: BNode; teams: Map<string, Team>; slug: string }) {
+  return (
+    <div className={s.bNode}>
+      {n.kids.length > 0 && (
+        <div className={s.bKids}>
+          {n.kids.map((k) => <div key={k.m.id} className={s.bKid}><BracketNode n={k} teams={teams} slug={slug} /></div>)}
+        </div>
+      )}
+      <div className={n.kids.length ? s.bSelfJoin : s.bSelf}><BracketMatch m={n.m} teams={teams} slug={slug} /></div>
+    </div>
   );
 }
 
@@ -63,6 +109,7 @@ export default async function TournamentPage({ params }: PageProps<'/sports/[slu
   const teams = new Map(d.teams.map((x) => [x.id, x]));
   const tables = groupTables(d.teams, matches);
   const ko = rounds(matches);
+  const tree = bracketTree(ko.flatMap((r) => r.matches));
   const scorers = topScorers(events).slice(0, 10);
   const playerById = new Map(players.map((p) => [p.id, p]));
   const played = matches.filter((m) => m.status === 'ft');
@@ -155,14 +202,21 @@ export default async function TournamentPage({ params }: PageProps<'/sports/[slu
         {ko.length > 1 && (
           <section id="bracket" className={s.section}>
             <h2 className={s.h2}>Bracket</h2>
-            <div className={s.bracket}>
-              {ko.map((r) => (
-                <div key={r.round} className={s.roundCol}>
-                  <h4>{r.round}</h4>
-                  {r.matches.map((m) => <BracketMatch key={m.id} m={m} teams={teams} slug={t.slug} />)}
-                </div>
-              ))}
-            </div>
+            {tree ? (
+              <div className={s.bracketScroll}>
+                <p className={s.bracketHint}>Each match links to its own page. Swipe sideways to follow the road to the final.</p>
+                <div className={s.bTree}><BracketNode n={tree} teams={teams} slug={t.slug} /></div>
+              </div>
+            ) : (
+              <div className={s.bracket}>
+                {ko.map((r) => (
+                  <div key={r.round} className={s.roundCol}>
+                    <h4>{r.round}</h4>
+                    {r.matches.map((m) => <BracketMatch key={m.id} m={m} teams={teams} slug={t.slug} />)}
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
@@ -204,7 +258,7 @@ export default async function TournamentPage({ params }: PageProps<'/sports/[slu
                     <li key={sc.key} className={s.scorer}>
                       <span className={s.rank}>{i + 1}</span>
                       <Avatar player={{ name: sc.name, photo: p?.photo || null }} team={team} />
-                      <span><b>{sc.name}</b><span className={s.sub} style={{ display: 'block' }}>{team?.name}</span></span>
+                      <span><b>{sc.name}</b><span className={s.sub} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}><span className={s.crestXs}><Crest team={team} /></span>{team?.name}</span></span>
                       <span className={s.goals}>{sc.goals}</span>
                     </li>
                   );

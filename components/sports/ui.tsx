@@ -25,9 +25,30 @@ export function SportsBar({ back }: { back?: { href: string; label: string } }) 
 export function Crest({ team, label, large }: { team?: Team | null; label?: string; large?: boolean }) {
   const name = team?.name || label || '?';
   const c = teamColor(team, '#2a3142');
+  if (team?.logo) {
+    return (
+      <span className={`${s.crest} ${large ? s.crestLg : ''}`} style={{ '--c': c } as CSSProperties} aria-hidden="true">
+        <img src={imgUrl(team.logo)} alt="" />
+      </span>
+    );
+  }
+  // No logo yet: a shield in the team colour with its short name, so every
+  // team has a crest. Placeholder slots ("Winner M4") get a plain outline.
+  const code = (team?.shortName || initials(name)).slice(0, 4);
+  const id = 'cg' + (team?.id || name).replace(/[^a-z0-9]/gi, '').slice(0, 16);
   return (
-    <span className={`${s.crest} ${large ? s.crestLg : ''}`} style={{ '--c': c, color: inkOn(c) } as CSSProperties} aria-hidden="true">
-      {team?.logo ? <img src={imgUrl(team.logo)} alt="" /> : (team?.shortName || initials(name)).slice(0, 3)}
+    <span className={`${s.crest} ${s.crestGen} ${large ? s.crestLg : ''}`} aria-hidden="true">
+      <svg viewBox="0 0 40 46" width="100%" height="100%">
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={team ? c : '#2a3142'} />
+            <stop offset="1" stopColor="#0b0e15" />
+          </linearGradient>
+        </defs>
+        <path d="M20 1.5 37 7v14.5c0 10.6-7.2 18.6-17 23-9.8-4.4-17-12.4-17-23V7z" fill={team ? `url(#${id})` : 'none'} stroke={team ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.25)'} strokeWidth="2" strokeDasharray={team ? undefined : '3 3'} />
+        {team && <path d="M9 30l6-8 4 5 5-8 7 11" fill="none" stroke="rgba(255,255,255,.28)" strokeWidth="1.6" strokeLinejoin="round" />}
+        <text x="20" y={team ? 20 : 26} textAnchor="middle" fontFamily="Inter, system-ui, sans-serif" fontWeight="900" fontSize={code.length > 3 ? 9 : 11} fill={team ? '#fff' : 'rgba(255,255,255,.45)'}>{team ? code : '?'}</text>
+      </svg>
     </span>
   );
 }
