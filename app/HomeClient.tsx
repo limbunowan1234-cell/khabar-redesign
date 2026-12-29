@@ -930,6 +930,9 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
 
       {isMobile ? (
         <div style={{ padding: '4px 16px 16px' }}>
+            {/* GorkhaTV news videos sit right under the station board, the
+                homepage hero, so they're seen before the scroll. */}
+            {!searchQuery && selectedCategory === 'All' && <GorkhaTVSection videos={bulletinVideos} />}
             {!searchQuery && selectedCategory === 'All' && <TrackerHome trackers={trackers} />}
             {!searchQuery && selectedCategory === 'All' && <HomeSports data={sports} />}
             {!searchQuery && selectedCategory === 'All' && <DepartureBoard articles={arrivals} />}
@@ -943,7 +946,6 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
                 reads as a natural break in the scroll, not stacked right
                 under the hero's own AdSlot banner. */}
             {!searchQuery && selectedCategory === 'All' && <AdBanner isDarkMode={isDarkMode} />}
-            {!searchQuery && selectedCategory === 'All' && <GorkhaTVSection videos={bulletinVideos} />}
             {!searchQuery && selectedCategory === 'All' && <BhasaDiwasWidget />}
             {!searchQuery && selectedCategory === 'All' && <HillsInFrameWidget />}
             {!searchQuery && selectedCategory === 'All' && <GenreColumns articles={articles} isDarkMode={isDarkMode} onSelectGenre={setSelectedCategory} />}
@@ -965,6 +967,9 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
       ) : (
         <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 16px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: '0', minWidth: 0 }}>
           <main style={{ minWidth: 0, paddingRight: '28px' }}>
+            {/* GorkhaTV news videos sit right under the station board, the
+                homepage hero, so they're seen before the scroll. */}
+            {!searchQuery && selectedCategory === 'All' && <GorkhaTVSection videos={bulletinVideos} />}
             {!searchQuery && selectedCategory === 'All' && <TrackerHome trackers={trackers} />}
             {!searchQuery && selectedCategory === 'All' && <HomeSports data={sports} />}
             {!searchQuery && selectedCategory === 'All' && <DepartureBoard articles={arrivals} />}
@@ -972,7 +977,6 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
             {!searchQuery && selectedCategory === 'All' && <WeatherAirWidget isDarkMode={isDarkMode} />}
             {!searchQuery && selectedCategory === 'All' && <AdSlot placement={AD_PLACEMENTS.homepageHeroBanner} />}
             {!searchQuery && selectedCategory === 'All' && <LatestSection articles={articles} exclude={shownAbove} />}
-            {!searchQuery && selectedCategory === 'All' && <GorkhaTVSection videos={bulletinVideos} />}
             {!searchQuery && selectedCategory === 'All' && <BhasaDiwasWidget />}
             {!searchQuery && selectedCategory === 'All' && <HillsInFrameWidget />}
             {!searchQuery && selectedCategory === 'All' && <GenreColumns articles={articles} isDarkMode={isDarkMode} onSelectGenre={setSelectedCategory} />}
