@@ -18,6 +18,11 @@ import { PULSE_WINDOW_HOURS, TRAFFIC_LEVELS, junctionByKey, junctionStatuses, ne
 import { statusMeta, formatDay, type RoadEntry } from '@/lib/roadStatus';
 import type { BaseMap } from './PulseMap';
 
+const Pulse3D = dynamic(() => import('./Pulse3D'), {
+  ssr: false,
+  loading: () => <div style={{ position: 'absolute', inset: 0, background: '#0d171b' }} />,
+});
+
 const PulseMap = dynamic(() => import('./PulseMap'), {
   ssr: false,
   loading: () => <div style={{ height: '100%', background: '#e8eee4' }} />,
@@ -44,6 +49,7 @@ export default function PulseApp({ initialReports, bulletins, verified, siteKey 
   const [focus, setFocus] = useState<{ center: [number, number]; zoom: number } | null>(null);
   const [note, setNote] = useState('');
   const [lastJunction, setLastJunction] = useState('chowk-bazaar'); // what the Report button opens on
+  const [three, setThree] = useState(false); // the 3D hills view instead of the flat map
   const [aiOpen, setAiOpen] = useState(false); // phones only; the side panel is always open on wide screens
   const weather = useWeather();
 
@@ -160,20 +166,30 @@ export default function PulseApp({ initialReports, bulletins, verified, siteKey 
 
       <div className={s.body}>
         <div className={s.mapArea}>
-          <PulseMap
-            center={view.center} zoom={view.zoom} height="100%" rounded={false}
-            reports={shown} onSelect={openReport} statuses={statuses} onJunction={openJunction} base={base} me={me}
-          />
+          {three ? (
+            <Pulse3D statuses={statuses} foggy={(weather || []).some((w) => w.code === 45 || w.code === 48)} onJunction={openJunction} />
+          ) : (
+            <PulseMap
+              center={view.center} zoom={view.zoom} height="100%" rounded={false}
+              reports={shown} onSelect={openReport} statuses={statuses} onJunction={openJunction} base={base} me={me}
+            />
+          )}
 
-          <div className={s.tools}>
+          <div className={three ? `${s.tools} ${s.tools3d}` : s.tools}>
+            <button type="button" className={three ? `${s.tool} ${s.toolText} ${s.toolOn}` : `${s.tool} ${s.toolText}`} onClick={() => setThree((t) => !t)} aria-pressed={three} title={three ? 'Back to the map' : '3D hills view'} aria-label={three ? 'Back to the map' : 'Show the 3D hills view'}>
+              {three ? '2D' : '3D'}
+            </button>
+            {!three && (<>
             <button type="button" className={s.tool} onClick={() => setBase((b) => (b === 'street' ? 'terrain' : 'street'))} aria-pressed={base === 'terrain'} title={base === 'street' ? 'Terrain map' : 'Street map'} aria-label={base === 'street' ? 'Show terrain map' : 'Show street map'}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Zm-7.6 8.4L2 12.6l10 5 10-5-2.4-1.2L12 15.2l-7.6-3.8Zm0 4L2 16.6l10 5 10-5-2.4-1.2L12 19.2l-7.6-3.8Z" fill="currentColor" /></svg>
             </button>
             <button type="button" className={s.tool} onClick={nearMe} title="Near me" aria-label="Show traffic near me">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2a1 1 0 0 1 1 1v1.06A8 8 0 0 1 19.94 11H21a1 1 0 1 1 0 2h-1.06A8 8 0 0 1 13 19.94V21a1 1 0 1 1-2 0v-1.06A8 8 0 0 1 4.06 13H3a1 1 0 1 1 0-2h1.06A8 8 0 0 1 11 4.06V3a1 1 0 0 1 1-1Zm0 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm0 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z" fill="currentColor" /></svg>
             </button>
+            </>)}
           </div>
 
+          {!three && (
           <div className={s.areas} role="tablist" aria-label="Choose an area">
             {GHUMTI_AREAS.map((a) => (
               <button key={a.key} role="tab" aria-selected={area === a.key} className={area === a.key ? `${s.seg} ${s.segOn}` : s.seg} onClick={() => pickArea(a.key)}>
@@ -181,6 +197,7 @@ export default function PulseApp({ initialReports, bulletins, verified, siteKey 
               </button>
             ))}
           </div>
+          )}
 
           <div className={s.legendFloat} aria-label="Map key">
             {TRAFFIC_LEVELS.map((l) => <span key={l.key}><i style={{ background: l.color }} />{l.key === 'jam' ? 'Jam' : l.label}</span>)}

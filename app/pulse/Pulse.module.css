@@ -267,3 +267,7 @@
 .chatSide .chip { background: #f1f4ef; border-color: #f1f4ef; color: #1b2620; font-weight: 600; }
 .chatSide .chip:hover { border-color: #7ed957; }
 .chatSide .bubbleBot { border-color: #e3e8e1; }
+.toolText { font-size: 12.5px; font-weight: 800; font-family: inherit; }
+.toolOn { background: #7ed957; color: #0f1512; }
+.tools3d { top: 12px; }
+@media (max-width: 860px) { .tools3d { top: 12px; } }
