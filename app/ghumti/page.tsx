@@ -71,7 +71,7 @@ export default async function GhumtiPage() {
           <span className={s.warnIcon} aria-hidden="true">⚠</span>
           <span>Road conditions in the hills change within hours. Reader reports are not verified. Before you set out, confirm with local traffic police or the road authority.</span>
         </div>
-        <GhumtiClient initialReports={reports?.documents || []} bulletins={bulletins?.documents || []} verified={roads?.documents || []} />
+        <GhumtiClient initialReports={reports?.documents || []} bulletins={bulletins?.documents || []} verified={roads?.documents || []} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''} />
       </main>
     </div>
   );

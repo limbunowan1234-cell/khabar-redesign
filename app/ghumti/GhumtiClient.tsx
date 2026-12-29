@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import s from './Ghumti.module.css';
 import GhumtiChat from './GhumtiChat';
+import RoadPulse from './RoadPulse';
 import {
   GHUMTI_API, GHUMTI_AREAS, GHUMTI_KINDS, GHUMTI_AI_NAME, areaLabel, kindMeta, photoUrl, timeAgo,
   type GhumtiBulletin, type GhumtiReport,
@@ -20,9 +21,10 @@ interface Props {
   initialReports: GhumtiReport[];
   bulletins: GhumtiBulletin[];
   verified: RoadEntry[];
+  siteKey: string;
 }
 
-export default function GhumtiClient({ initialReports, bulletins, verified }: Props) {
+export default function GhumtiClient({ initialReports, bulletins, verified, siteKey }: Props) {
   const [area, setArea] = useState('all');
   const [reports, setReports] = useState(initialReports);
   const [selected, setSelected] = useState<string | null>(null);
@@ -77,6 +79,7 @@ export default function GhumtiClient({ initialReports, bulletins, verified }: Pr
 
   return (
     <>
+      <RoadPulse reports={reports} now={now} siteKey={siteKey} onReported={(r) => setReports((prev) => [r, ...prev])} />
       <div className={s.tabs} role="tablist" aria-label="Choose an area">
         {GHUMTI_AREAS.map((a) => (
           <button key={a.key} role="tab" aria-selected={area === a.key} className={area === a.key ? `${s.tab} ${s.tabOn}` : s.tab} onClick={() => { setArea(a.key); setSelected(null); }}>

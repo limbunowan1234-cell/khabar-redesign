@@ -59,6 +59,9 @@ export interface GhumtiReport {
   photoKey: string | null;
   reporterName: string | null;
   createdAt: string;
+  // Road Pulse quick reports (lib/ghumtiPulse.ts); null on detailed reports.
+  junction?: string | null;
+  traffic?: string | null;
   // Admin list only:
   flags?: number;
   hidden?: boolean;

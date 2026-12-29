@@ -51,6 +51,35 @@ export const KINDS: Record<string, string> = {
   other: 'Other road update',
 };
 
+// Road Pulse junctions for one-tap traffic reports. Must match
+// lib/ghumtiPulse.ts JUNCTIONS (key, name, area, coordinates).
+export const JUNCTIONS: Record<string, { name: string; area: string; lat: number; lng: number }> = {
+  'chowk-bazaar': { name: 'Chowk Bazaar', area: 'darjeeling', lat: 27.0439, lng: 88.266 },
+  clubside: { name: 'Clubside Junction', area: 'darjeeling', lat: 27.0413, lng: 88.2683 },
+  'darjeeling-station': { name: 'Darjeeling Station', area: 'darjeeling', lat: 27.0375, lng: 88.2627 },
+  kakjhora: { name: 'Kakjhora Crossing', area: 'darjeeling', lat: 27.0308, lng: 88.2572 },
+  'batasia-loop': { name: 'Batasia Loop', area: 'darjeeling', lat: 27.0185, lng: 88.2484 },
+  ghoom: { name: 'Ghoom / Jorebunglow', area: 'darjeeling', lat: 27.0086, lng: 88.2471 },
+  lebong: { name: 'Lebong Cart Rd', area: 'darjeeling', lat: 27.0586, lng: 88.2692 },
+  sonada: { name: 'Sonada Bazaar', area: 'darjeeling', lat: 26.9585, lng: 88.2647 },
+  kurseong: { name: 'Kurseong Town', area: 'kurseong', lat: 26.8821, lng: 88.2789 },
+  tindharia: { name: 'Tindharia', area: 'kurseong', lat: 26.8543, lng: 88.334 },
+  'siliguri-njp': { name: 'Siliguri / NJP', area: 'siliguri', lat: 26.7271, lng: 88.3953 },
+  mirik: { name: 'Mirik Lake Rd', area: 'mirik', lat: 26.8906, lng: 88.187 },
+  sukhiapokhri: { name: 'Sukhiapokhri', area: 'mirik', lat: 27.0044, lng: 88.1656 },
+};
+const TRAFFIC: Record<string, string> = { clear: 'Clear', slow: 'Slow traffic', jam: 'Heavy jam', blocked: 'Blocked' };
+const QUICK_REASONS = ['Fog', 'Landslide', 'Toy Train', 'Rush', 'Repair'];
+
+// The kind a quick traffic report is stored as, so it reads correctly in
+// the report list, the map, Ghumti AI and the Android app.
+function kindForTraffic(traffic: string, reason: string): string {
+  if (traffic === 'clear') return 'cleared';
+  if (reason === 'Landslide') return 'landslide';
+  if (reason === 'Repair') return 'construction';
+  return traffic === 'blocked' ? 'blocked' : 'jam';
+}
+
 const LIVE_HOURS = 48;
 const BULLETIN_LOOKBACK_HOURS = 24;
 const FLAGS_TO_HIDE = 3;
@@ -105,6 +134,8 @@ function reportJson(r: any, admin = false) {
     photoKey: r.photo_key || null,
     reporterName: r.reporter_name || null,
     createdAt: r.created_at,
+    junction: r.junction || null,
+    traffic: r.traffic || null,
   };
   return admin ? { ...base, flags: r.flags, hidden: !!r.hidden } : base;
 }
@@ -158,11 +189,32 @@ ghumti.post('/reports', async (c) => {
   // Bots that fill the hidden field get a quiet success and nothing is stored.
   if (clean(form.get('website'), 200)) return c.json({ ok: true, id: crypto.randomUUID() });
 
-  const area = clean(form.get('area'), 20).toLowerCase();
-  const kind = clean(form.get('kind'), 20).toLowerCase();
-  const road = clean(form.get('road'), 160);
-  const description = clean(form.get('description'), 800);
+  let area = clean(form.get('area'), 20).toLowerCase();
+  let kind = clean(form.get('kind'), 20).toLowerCase();
+  let road = clean(form.get('road'), 160);
+  let description = clean(form.get('description'), 800);
   const reporterName = clean(form.get('name'), 60) || null;
+
+  // A Road Pulse quick report: a junction and a traffic level, with an
+  // optional reason chip and note. The junction supplies the area, road
+  // name and map pin, and a readable description is written for it.
+  const junctionKey = clean(form.get('junction'), 40).toLowerCase();
+  const traffic = clean(form.get('traffic'), 10).toLowerCase();
+  let junction: string | null = null;
+  let trafficLevel: string | null = null;
+  if (junctionKey || traffic) {
+    const j = JUNCTIONS[junctionKey];
+    if (!j) return c.json({ error: 'Please choose a junction.' }, 400);
+    if (!TRAFFIC[traffic]) return c.json({ error: 'Please choose how the traffic is.' }, 400);
+    const reason = QUICK_REASONS.find((r) => r === clean(form.get('reason'), 20)) || '';
+    junction = junctionKey;
+    trafficLevel = traffic;
+    area = j.area;
+    road = j.name;
+    kind = kindForTraffic(traffic, reason);
+    const note = description;
+    description = TRAFFIC[traffic] + ' at ' + j.name + (reason ? ' (' + reason + ')' : '') + '.' + (note ? ' ' + note : '');
+  }
   if (!AREAS[area]) return c.json({ error: 'Please choose an area.' }, 400);
   if (!KINDS[kind]) return c.json({ error: 'Please choose what kind of problem it is.' }, 400);
   if (road.length < 3) return c.json({ error: 'Please name the road or place (for example "NH-10 near Teesta Bazaar").' }, 400);
@@ -174,6 +226,11 @@ ghumti.post('/reports', async (c) => {
   if (lat === null || lng === null || lat < BOUNDS.minLat || lat > BOUNDS.maxLat || lng < BOUNDS.minLng || lng > BOUNDS.maxLng) {
     lat = null;
     lng = null;
+  }
+  // A quick report without the reporter's own GPS is pinned at the junction.
+  if (junction && lat === null) {
+    lat = JUNCTIONS[junction].lat;
+    lng = JUNCTIONS[junction].lng;
   }
 
   const ip = c.req.header('CF-Connecting-IP') || null;
@@ -203,10 +260,10 @@ ghumti.post('/reports', async (c) => {
   const ipHash = await sha256((ip || 'unknown') + '|' + c.env.AUTH_JWT_SECRET);
   await c.env.DB
     .prepare(
-      `INSERT INTO ghumti_reports (id, area, kind, road, description, lat, lng, photo_key, reporter_name, ip_hash)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO ghumti_reports (id, area, kind, road, description, lat, lng, photo_key, reporter_name, ip_hash, junction, traffic)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .bind(id, area, kind, road, description, lat, lng, photo ? photo.key : null, reporterName, ipHash)
+    .bind(id, area, kind, road, description, lat, lng, photo ? photo.key : null, reporterName, ipHash, junction, trafficLevel)
     .run();
   return c.json({ ok: true, id });
 });

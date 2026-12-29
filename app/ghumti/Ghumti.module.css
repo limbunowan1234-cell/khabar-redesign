@@ -155,3 +155,52 @@
 .chip { background: #fff8e1; border: 1px solid #fde68a; color: var(--g-navy); border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; text-align: left; }
 .chip:hover { background: var(--g-yellow); }
 .chatInputRow { display: flex; gap: 8px; margin-top: 8px; }
+
+/* Road Pulse (RoadPulse.tsx), merged in from Darjeeling Pulse */
+.pulse { composes: card; padding: 18px 18px 20px; }
+.pulseHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pulseTitle { margin: 0; font-size: 22px; font-weight: 900; color: var(--g-navy); }
+.pulseSub { margin: 4px 0 0; font-size: 13.5px; color: var(--g-muted); max-width: 60ch; }
+.pulseNote { margin: 8px 0 0; font-size: 12.5px; color: var(--g-muted); }
+.pulseCaution { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: #fff7e0; color: #7a5200; font-size: 13px; font-weight: 700; }
+.weatherRow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.weather { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--g-mist); font-size: 13px; color: var(--g-ink); }
+.corridors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+@media (max-width: 640px) { .corridors { grid-template-columns: 1fr; } }
+.corridor { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--g-line); background: #fbfdff; min-width: 0; }
+.corridorTop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.corridorName { font-weight: 900; font-size: 15px; color: var(--g-navy); }
+.corridorLoad { font-weight: 900; font-size: 18px; font-variant-numeric: tabular-nums; }
+.meter { height: 8px; border-radius: 999px; background: #e6ecf7; margin: 8px 0; overflow: hidden; }
+.meter span { display: block; height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+.corridorText { margin: 0; font-size: 13px; color: var(--g-ink); }
+.corridorBypass { margin: 4px 0 0; font-size: 12.5px; color: #7a5200; }
+.corridorRoute { margin: 4px 0 0; font-size: 11.5px; color: var(--g-muted); }
+.junctions { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.junction { position: relative; padding: 10px 12px 10px 14px; border-radius: 12px; border: 1px solid var(--g-line); border-left: 5px solid; background: #fff; min-width: 0; }
+.junctionNear { outline: 3px solid var(--g-sky); }
+.junctionTop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-right: 64px; }
+.junctionName { font-weight: 800; font-size: 14px; color: var(--g-navy); }
+.nearBadge { font-size: 11px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--g-sky); color: #fff; }
+.junctionState { margin: 4px 0 0; font-size: 13px; font-weight: 800; }
+.junctionAgo { font-weight: 500; color: var(--g-muted); }
+.junctionTip { margin: 4px 0 0; font-size: 12px; color: var(--g-muted); }
+.junctionBtn { position: absolute; top: 8px; right: 8px; border: 1.5px solid var(--g-line); background: #fff; color: var(--g-blue); font-weight: 800; font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.junctionBtn:hover { border-color: var(--g-blue); }
+.quick { margin-top: 16px; padding: 16px; border-radius: 16px; border: 2px solid var(--g-sky); background: var(--g-mist); }
+.quickHead { display: flex; justify-content: space-between; align-items: center; }
+.quickTitle { margin: 0; font-size: 17px; font-weight: 900; color: var(--g-navy); }
+.quickClose { border: none; background: none; font-size: 18px; cursor: pointer; color: var(--g-muted); }
+.quickLabel { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 800; color: var(--g-ink); }
+.quickSelect { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 16px; border-radius: 12px; border: 1.5px solid var(--g-line); background: #fff; color: var(--g-ink); }
+.levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 420px) { .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.level { padding: 10px 6px; border-radius: 12px; border: 2px solid; background: #fff; font-weight: 900; font-size: 13.5px; cursor: pointer; }
+.levelOn { color: #fff !important; }
+.reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.reason { padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--g-line); background: #fff; color: var(--g-ink); font-weight: 700; font-size: 13px; cursor: pointer; }
+.reasonOn { background: var(--g-navy); border-color: var(--g-navy); color: #fff; }
+.quickCaptcha { margin: 12px 0; min-height: 65px; }
+.quickError { margin: 8px 0; color: var(--g-red); font-weight: 700; font-size: 13.5px; }
+.quickDone { margin-top: 10px; }
+.quickDone p { margin: 0 0 10px; font-size: 15px; }

@@ -630,9 +630,13 @@ CREATE TABLE ghumti_reports (
   ip_hash      TEXT NOT NULL,                 -- for rate limiting only; never shown
   flags        INTEGER NOT NULL DEFAULT 0,
   hidden       INTEGER NOT NULL DEFAULT 0,    -- 1 = hidden by an admin or by flags
-  created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  -- Road Pulse quick reports (db/migrations/2026-12-29-ghumti-junctions.sql):
+  junction     TEXT,                          -- a JUNCTIONS key, e.g. 'ghoom'
+  traffic      TEXT                           -- clear | slow | jam | blocked
 );
 CREATE INDEX ghumti_reports_live ON ghumti_reports (hidden, created_at);
+CREATE INDEX ghumti_reports_junction ON ghumti_reports (junction, created_at);
 CREATE INDEX ghumti_reports_area ON ghumti_reports (area, created_at);
 
 -- One flag per (report, flagger); flagger_key is a hashed IP or a random
