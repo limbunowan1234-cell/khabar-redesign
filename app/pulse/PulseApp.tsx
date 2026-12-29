@@ -49,7 +49,13 @@ export default function PulseApp({ initialReports, bulletins, verified, siteKey 
   const [focus, setFocus] = useState<{ center: [number, number]; zoom: number } | null>(null);
   const [note, setNote] = useState('');
   const [lastJunction, setLastJunction] = useState('chowk-bazaar'); // what the Report button opens on
-  const [three, setThree] = useState(false); // the 3D hills view instead of the flat map
+  // Pulse opens on the 3D hills view, like Darjeeling Pulse. Someone who
+  // switches to the flat map gets the flat map next time too.
+  const [three, setThreeState] = useState(true);
+  const setThree = useCallback((on: boolean) => {
+    setThreeState(on);
+    try { localStorage.setItem('pulse-view', on ? '3d' : '2d'); } catch {}
+  }, []);
   const [aiOpen, setAiOpen] = useState(false); // phones only; the side panel is always open on wide screens
   const weather = useWeather();
 
@@ -75,6 +81,16 @@ export default function PulseApp({ initialReports, bulletins, verified, siteKey 
     const first = setTimeout(load, 0);
     const t = setInterval(() => { if (!document.hidden) load(); }, 120_000);
     return () => { clearTimeout(first); clearInterval(t); };
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      let saved = '';
+      try { saved = localStorage.getItem('pulse-view') || ''; } catch {}
+      // A linked report (#report-…) is easiest to see on the flat map.
+      if (saved === '2d' || window.location.hash.startsWith('#report-')) setThreeState(false);
+    }, 0);
+    return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
@@ -167,7 +183,7 @@ export default function PulseApp({ initialReports, bulletins, verified, siteKey 
       <div className={s.body}>
         <div className={s.mapArea}>
           {three ? (
-            <Pulse3D statuses={statuses} foggy={(weather || []).some((w) => w.code === 45 || w.code === 48)} onJunction={openJunction} />
+            <Pulse3D onFail={() => setThreeState(false)} statuses={statuses} foggy={(weather || []).some((w) => w.code === 45 || w.code === 48)} onJunction={openJunction} />
           ) : (
             <PulseMap
               center={view.center} zoom={view.zoom} height="100%" rounded={false}
@@ -176,17 +192,17 @@ export default function PulseApp({ initialReports, bulletins, verified, siteKey 
           )}
 
           <div className={three ? `${s.tools} ${s.tools3d}` : s.tools}>
-            <button type="button" className={three ? `${s.tool} ${s.toolText} ${s.toolOn}` : `${s.tool} ${s.toolText}`} onClick={() => setThree((t) => !t)} aria-pressed={three} title={three ? 'Back to the map' : '3D hills view'} aria-label={three ? 'Back to the map' : 'Show the 3D hills view'}>
+            <button type="button" className={three ? `${s.tool} ${s.toolText} ${s.toolOn}` : `${s.tool} ${s.toolText}`} onClick={() => setThree(!three)} aria-pressed={three} title={three ? 'Back to the map' : '3D hills view'} aria-label={three ? 'Back to the map' : 'Show the 3D hills view'}>
               {three ? '2D' : '3D'}
             </button>
-            {!three && (<>
+            {!three && (
             <button type="button" className={s.tool} onClick={() => setBase((b) => (b === 'street' ? 'terrain' : 'street'))} aria-pressed={base === 'terrain'} title={base === 'street' ? 'Terrain map' : 'Street map'} aria-label={base === 'street' ? 'Show terrain map' : 'Show street map'}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Zm-7.6 8.4L2 12.6l10 5 10-5-2.4-1.2L12 15.2l-7.6-3.8Zm0 4L2 16.6l10 5 10-5-2.4-1.2L12 19.2l-7.6-3.8Z" fill="currentColor" /></svg>
             </button>
-            <button type="button" className={s.tool} onClick={nearMe} title="Near me" aria-label="Show traffic near me">
+            )}
+            <button type="button" className={s.tool} onClick={() => { setThree(false); nearMe(); }} title="Near me" aria-label="Show traffic near me">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2a1 1 0 0 1 1 1v1.06A8 8 0 0 1 19.94 11H21a1 1 0 1 1 0 2h-1.06A8 8 0 0 1 13 19.94V21a1 1 0 1 1-2 0v-1.06A8 8 0 0 1 4.06 13H3a1 1 0 1 1 0-2h1.06A8 8 0 0 1 11 4.06V3a1 1 0 0 1 1-1Zm0 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm0 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z" fill="currentColor" /></svg>
             </button>
-            </>)}
           </div>
 
           {!three && (

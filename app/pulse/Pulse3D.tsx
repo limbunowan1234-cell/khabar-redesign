@@ -25,12 +25,12 @@ function nodesFrom(statuses: Map<string, JunctionStatus>) {
   });
 }
 
-export default function Pulse3D({ statuses, foggy, onJunction }: { statuses: Map<string, JunctionStatus>; foggy: boolean; onJunction: (key: string) => void }) {
+export default function Pulse3D({ statuses, foggy, onJunction, onFail }: { statuses: Map<string, JunctionStatus>; foggy: boolean; onJunction: (key: string) => void; onFail?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const [roads, setRoads] = useState<Road[] | null>(null);
-  const [failed, setFailed] = useState(false);
   const pick = useRef(onJunction);
-  useEffect(() => { pick.current = onJunction; }, [onJunction]);
+  const fail = useRef(onFail);
+  useEffect(() => { pick.current = onJunction; fail.current = onFail; }, [onJunction, onFail]);
 
   useEffect(() => {
     fetch('/pulse/roads.geojson').then((r) => r.json()).then((d) => setRoads(d.features)).catch(() => setRoads([]));
@@ -43,7 +43,7 @@ export default function Pulse3D({ statuses, foggy, onJunction }: { statuses: Map
     try {
       init3D(host.current, { nodes: nodesFrom(statuses), routes: roads, onPick: (id: string) => pick.current(id) });
     } catch {
-      setTimeout(() => setFailed(true), 0); // no WebGL on this device
+      setTimeout(() => fail.current?.(), 0); // no WebGL on this device: back to the flat map
     }
     return () => dispose3D();
     // statuses are pushed in by the next effect
@@ -53,8 +53,5 @@ export default function Pulse3D({ statuses, foggy, onJunction }: { statuses: Map
   useEffect(() => { if (ready) update3D(nodesFrom(statuses), roads); }, [statuses, ready, roads]);
   useEffect(() => { setFogVisible(foggy); }, [foggy, ready]);
 
-  if (failed) {
-    return <div style={{ height: '100%', display: 'grid', placeItems: 'center', background: '#0d171b', color: '#cbd5cf', padding: 24, textAlign: 'center' }}>3D is not supported on this device. Switch back to the map.</div>;
-  }
   return <div ref={host} style={{ position: 'absolute', inset: 0, background: '#0d171b', touchAction: 'none' }} />;
 }
