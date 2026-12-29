@@ -58,7 +58,7 @@ const APP_LINK_LABEL = isTesterPeriod() ? 'Become a tester' : 'Get the Android a
 // Week 2 of the Cloudflare migration (see cloudflare/README.md): article
 // list + images now read from the Worker/R2 instead of Appwrite. Writes
 // (view counting, comments, etc.) are untouched, still on Appwrite.
-const WORKER_URL = 'http://localhost:8799';
+const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
 
 const categories = ['All', 'Darjeeling', 'Kalimpong', 'Kurseong', 'Mirik', 'Siliguri', 'West Bengal', 'Politics', 'Sports', 'Culture', 'Education', 'Health', 'Entertainment', 'Technology', 'Tea Gardens', 'Tourism', 'Crime', 'Opinion'];
 
