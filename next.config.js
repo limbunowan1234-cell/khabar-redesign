@@ -66,7 +66,11 @@ const nextConfig = {
       { source: '/app', destination: '/apps', permanent: true },
       { source: '/app/:slug', destination: '/apps/:slug', permanent: true },
       // The road status page became Ghumti (owner, 2026-12-07).
-      { source: '/road-status', destination: '/ghumti', permanent: true },
+      { source: '/road-status', destination: '/pulse', permanent: true },
+      // Ghumti was renamed Pulse (owner, 2026-12-29). Only the web pages
+      // moved: the Worker's /ghumti API paths stay for the Android app.
+      { source: '/ghumti', destination: '/pulse', permanent: true },
+      { source: '/ghumti/:path*', destination: '/pulse/:path*', permanent: true },
       // Ashylum was renamed Outwit (owner, 2026-12-15); old room links keep working.
       { source: '/play/ashylum', destination: '/play/outwit', permanent: true },
     ];

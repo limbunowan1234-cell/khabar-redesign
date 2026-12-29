@@ -144,7 +144,7 @@ export default function AdminRoadsPage() {
           <Link href="/admin" style={{ color: 'rgba(255,255,255,0.7)', fontSize: '13px', textDecoration: 'none', display: 'block', marginBottom: '4px' }}>Back to Admin</Link>
           <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 800 }}>Road Status</h1>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'rgba(255,255,255,0.75)' }}>
-            Edits the verified entries on the public <Link href="/ghumti" style={{ color: '#f5c518' }}>Ghumti</Link> page (/road-status redirects there).
+            Edits the verified entries on the public <Link href="/pulse" style={{ color: '#f5c518' }}>Pulse</Link> page (/road-status redirects there).
           </p>
         </div>
       </div>

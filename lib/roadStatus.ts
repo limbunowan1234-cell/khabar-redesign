@@ -1,4 +1,4 @@
-// Shared by the public /ghumti page (verified entries; /road-status redirects
+// Shared by the public /pulse page (verified entries; /road-status redirects
 // there) and the /admin/roads editor.
 // The status keys are also enforced by the Worker (cloudflare/src/routes/
 // roads.ts STATUSES) -- change them in both places.

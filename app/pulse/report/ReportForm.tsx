@@ -2,21 +2,21 @@
 
 // "Report a road problem" -- anyone, no login. Sends a multipart POST to the
 // Worker's /ghumti/reports, which checks Cloudflare Turnstile, a hidden
-// honeypot field and a per-IP daily limit, then shows the report on /ghumti
+// honeypot field and a per-IP daily limit, then shows the report on /pulse
 // at once as an unverified reader report.
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Script from 'next/script';
 import { useEffect, useRef, useState } from 'react';
-import s from '../Ghumti.module.css';
+import s from '../Pulse.module.css';
 import { GHUMTI_API, GHUMTI_AREAS, GHUMTI_KINDS } from '@/lib/ghumti';
 
 declare global {
   interface Window { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void } }
 }
 
-const GhumtiMap = dynamic(() => import('../GhumtiMap'), {
+const PulseMap = dynamic(() => import('../PulseMap'), {
   ssr: false,
   loading: () => <div style={{ height: 300, borderRadius: 12, background: '#e7e3da' }} />,
 });
@@ -86,7 +86,7 @@ export default function ReportForm({ siteKey, initialArea }: { siteKey: string; 
         setDoneId(data.id || 'ok');
       }
     } catch {
-      setError('Could not reach Ghumti. Check your connection and try again.');
+      setError('Could not reach Pulse. Check your connection and try again.');
     }
     setBusy(false);
   }
@@ -95,12 +95,12 @@ export default function ReportForm({ siteKey, initialArea }: { siteKey: string; 
     return (
       <div className={`${s.card} ${s.done}`}>
         <div style={{ fontSize: 44 }}>🙏</div>
-        <p className={s.doneTitle}>Thank you! Your report is live on Ghumti.</p>
-        <p style={{ color: '#4b5563', margin: '0 0 18px' }}>It is shown as an unverified reader report for 48 hours, and Ghumti AI will include it in the next bulletin.</p>
+        <p className={s.doneTitle}>Thank you! Your report is live on Pulse.</p>
+        <p style={{ color: '#4b5563', margin: '0 0 18px' }}>It is shown as an unverified reader report for 48 hours, and Pulse AI will include it in the next bulletin.</p>
         <div className={s.row} style={{ justifyContent: 'center' }}>
-          <Link href={'/ghumti' + (doneId !== 'ok' ? '#report-' + doneId : '')} className={s.reportBtn}>See it on the map</Link>
+          <Link href={'/pulse' + (doneId !== 'ok' ? '#report-' + doneId : '')} className={s.reportBtn}>See it on the map</Link>
           {/* A full reload gives the new report a fresh security check. */}
-          <a href={'/ghumti/report' + (area ? '?area=' + area : '')} className={s.ghost} style={{ textDecoration: 'none' }}>Report something else</a>
+          <a href={'/pulse/report' + (area ? '?area=' + area : '')} className={s.ghost} style={{ textDecoration: 'none' }}>Report something else</a>
         </div>
       </div>
     );
@@ -145,7 +145,7 @@ export default function ReportForm({ siteKey, initialArea }: { siteKey: string; 
 
       <div>
         <span className={s.label}>Where exactly? <span className={s.hint}>(optional: tap the map to drop a pin)</span></span>
-        <GhumtiMap center={pin ? [pin.lat, pin.lng] : view.center} zoom={pin ? 14 : view.zoom} pick={pin} onPick={(lat, lng) => setPin({ lat, lng })} height={300} />
+        <PulseMap center={pin ? [pin.lat, pin.lng] : view.center} zoom={pin ? 14 : view.zoom} pick={pin} onPick={(lat, lng) => setPin({ lat, lng })} height={300} />
         <div className={s.row} style={{ marginTop: 8 }}>
           <button type="button" className={s.ghost} onClick={useMyLocation}>📍 Use my location</button>
           {pin && <button type="button" className={s.ghost} onClick={() => setPin(null)}>Remove pin</button>}
@@ -172,7 +172,7 @@ export default function ReportForm({ siteKey, initialArea }: { siteKey: string; 
       {error && <p className={s.error} role="alert">{error}</p>}
 
       <button className={s.submit} disabled={busy}>{busy ? 'Sending…' : 'Post my road report'}</button>
-      <p className={s.bulletinMeta}>Your report appears on Ghumti straight away, marked as an unverified reader report, and is removed after 48 hours. Please report only what you have seen yourself. False or abusive reports are removed.</p>
+      <p className={s.bulletinMeta}>Your report appears on Pulse straight away, marked as an unverified reader report, and is removed after 48 hours. Please report only what you have seen yourself. False or abusive reports are removed.</p>
     </form>
   );
 }

@@ -3,15 +3,16 @@ import { verifyUser, isAdmin } from '../lib/auth';
 import { sniffImage } from './cdn';
 
 // GHUMTI -- "Ground-level Hill Updates from Many Travellers, Instantly".
-// Tagline: "Har ghumti ko khabar". Backend for the /ghumti map page.
+// Tagline: "Har ghumti ko khabar". Backend for the /pulse map page (the site
+// was renamed from Ghumti; these /ghumti API paths stay for the Android app).
 //
 //  GET   /ghumti/reports              live reader reports (last 48 h, not hidden)
 //  POST  /ghumti/reports              anyone can report a road problem (multipart;
 //                                     Turnstile + honeypot + per-IP daily limit)
 //  POST  /ghumti/reports/:id/flag     "this report is wrong"; FLAGS_TO_HIDE
 //                                     different IPs hide it automatically
-//  GET   /ghumti/bulletins            Ghumti AI's newest bulletin for each area
-//  POST  /ghumti/chat                 talk with Ghumti AI (multi-turn; /ask is an alias)
+//  GET   /ghumti/bulletins            Pulse AI's newest bulletin for each area
+//  POST  /ghumti/chat                 talk with Pulse AI (multi-turn; /ask is an alias)
 //  GET   /ghumti/admin/reports        admin: everything, hidden included
 //  PATCH /ghumti/admin/reports/:id    admin: { hidden: true|false }
 //  POST  /ghumti/admin/run-bulletins  admin: run the 6-hourly AI job now
@@ -72,7 +73,7 @@ const TRAFFIC: Record<string, string> = { clear: 'Clear', slow: 'Slow traffic', 
 const QUICK_REASONS = ['Fog', 'Landslide', 'Toy Train', 'Rush', 'Repair'];
 
 // The kind a quick traffic report is stored as, so it reads correctly in
-// the report list, the map, Ghumti AI and the Android app.
+// the report list, the map, Pulse AI and the Android app.
 function kindForTraffic(traffic: string, reason: string): string {
   if (traffic === 'clear') return 'cleared';
   if (reason === 'Landslide') return 'landslide';
@@ -341,7 +342,7 @@ async function aiText(env: GhumtiBindings, system: string, user: string, maxToke
   throw new Error('Unexpected AI response shape');
 }
 
-const GHUMTI_PERSONA = `You are Ghumti AI, the road assistant of Khabar Darjeeling. GHUMTI stands for "Ground-level Hill Updates from Many Travellers, Instantly"; your tagline is "Har ghumti ko khabar". You cover roads and bridges in Darjeeling, Kurseong, Mirik, Kalimpong, Siliguri and Sikkim.
+const GHUMTI_PERSONA = `You are Pulse AI, the road assistant of Khabar Darjeeling's Pulse (formerly called Ghumti); your tagline is "Har ghumti ko khabar". You cover roads and bridges in Darjeeling, Kurseong, Mirik, Kalimpong, Siliguri and Sikkim.
 Rules you never break:
 - Use ONLY the reports and verified entries you are given. Never invent closures, places, times, numbers or causes.
 - Reader reports are unverified. Say "readers report" or "according to N reader reports"; never present them as confirmed. Verified entries from the Khabar Darjeeling newsroom may be stated as verified.
@@ -356,7 +357,7 @@ function reportLine(r: any): string {
 
 // One AI bulletin per area from the last BULLETIN_LOOKBACK_HOURS of live
 // reports. Areas with no reports get a short canned bulletin (no AI call), so
-// readers can still see when Ghumti AI last checked.
+// readers can still see when Pulse AI last checked.
 export async function runGhumtiBulletins(env: GhumtiBindings): Promise<{ area: string; reports: number; ok: boolean }[]> {
   const out: { area: string; reports: number; ok: boolean }[] = [];
   const { results: verified } = await env.DB
@@ -376,7 +377,7 @@ export async function runGhumtiBulletins(env: GhumtiBindings): Promise<{ area: s
     let ok = true;
     if (reports.length === 0) {
       headline = `No new road reports from ${label}`;
-      body = `Ghumti AI found no reader reports from ${label} in the last ${BULLETIN_LOOKBACK_HOURS} hours. Seen something on the road? Tap "Report a road problem" to tell everyone.`;
+      body = `Pulse AI found no reader reports from ${label} in the last ${BULLETIN_LOOKBACK_HOURS} hours. Seen something on the road? Tap "Report a road problem" to tell everyone.`;
     } else if (env.GHUMTI_AI_MOCK === '1') {
       headline = `${reports.length} reader report${reports.length === 1 ? '' : 's'} from ${label}`;
       body = `[Mock bulletin, local testing] Readers report: ${reports.slice(0, 3).map((r) => `${KINDS[r.kind]} on ${r.road}`).join('; ')}.`;
@@ -400,7 +401,7 @@ ${reports.map(reportLine).join('\n')}`;
         console.error('ghumti bulletin failed for', area, err);
         ok = false;
         headline = `${reports.length} reader report${reports.length === 1 ? '' : 's'} from ${label}`;
-        body = `Ghumti AI could not write a summary this time. See the latest reader reports on the map below. Reader reports are not verified; check locally before you travel.`;
+        body = `Pulse AI could not write a summary this time. See the latest reader reports on the map below. Reader reports are not verified; check locally before you travel.`;
       }
     }
     await env.DB
@@ -419,7 +420,7 @@ ${reports.map(reportLine).join('\n')}`;
 
 // ---------------------------------------------------------------- chat
 
-// A friendly, multi-turn conversation with Ghumti AI. The browser keeps the
+// A friendly, multi-turn conversation with Pulse AI. The browser keeps the
 // conversation and sends the recent turns each time; nothing is stored here.
 //
 // POST /ghumti/chat  { messages: [{ role: "user" | "assistant", content }] }
@@ -485,7 +486,7 @@ ${(verified as any[]).map((v) => `- ${v.name} [${v.status}]: ${v.summary}${v.div
 Reader reports from the last ${LIVE_HOURS} hours (UNVERIFIED, newest first; times are UTC):
 ${(reports as any[]).map((r) => reportLine(r).replace('- ', '- (' + (AREAS[r.area] || r.area) + ') ')).join('\n') || '- none'}
 
-Latest Ghumti AI bulletins (summaries of reader reports):
+Latest Pulse AI bulletins (summaries of reader reports):
 ${(bulletins as any[]).map((b) => `- ${AREAS[b.area] || b.area}: ${b.headline}. ${b.body}`).join('\n') || '- none'}`;
   try {
     const result = (await c.env.AI.run(MODEL as any, {
@@ -501,7 +502,7 @@ ${(bulletins as any[]).map((b) => `- ${AREAS[b.area] || b.area}: ${b.headline}. 
     return c.json({ answer: answer.trim().slice(0, 1800) });
   } catch (err) {
     console.error('ghumti chat failed', err);
-    return c.json({ error: 'Ghumti AI is busy right now. Please try again in a minute.' }, 502);
+    return c.json({ error: 'Pulse AI is busy right now. Please try again in a minute.' }, 502);
   }
 }
 

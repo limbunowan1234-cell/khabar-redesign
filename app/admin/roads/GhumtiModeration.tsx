@@ -1,6 +1,6 @@
 'use client';
 
-// Admin list of Ghumti reader reports (hidden ones included): hide a false or
+// Admin list of Pulse reader reports (hidden ones included): hide a false or
 // abusive report, bring back a wrongly flagged one, or run Ghumti AI's
 // bulletin job now instead of waiting for the 6-hourly schedule.
 
@@ -36,7 +36,7 @@ export default function GhumtiModeration() {
   }
 
   async function runAi() {
-    setBusy(true); setMsg('Ghumti AI is writing bulletins…');
+    setBusy(true); setMsg('Pulse AI is writing bulletins…');
     try {
       const res = await authed('/ghumti/admin/run-bulletins', { method: 'POST', body: '{}' });
       const data = await res.json().catch(() => ({}));
@@ -50,11 +50,11 @@ export default function GhumtiModeration() {
   return (
     <section style={{ marginTop: '36px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-        <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Ghumti reader reports ({items.length})</h2>
-        <button onClick={runAi} disabled={busy} style={{ ...btn, background: '#173a9a', color: 'white', padding: '8px 14px' }}>🤖 Run Ghumti AI bulletins now</button>
+        <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Pulse reader reports ({items.length})</h2>
+        <button onClick={runAi} disabled={busy} style={{ ...btn, background: '#173a9a', color: 'white', padding: '8px 14px' }}>🤖 Run Pulse AI bulletins now</button>
       </div>
       <p style={{ margin: '0 0 12px', fontSize: '12px', color: '#6b7280' }}>
-        Reports show on /ghumti for 48 hours as unverified. 3 flags from different people hide one automatically. Ghumti AI writes bulletins every 6 hours.
+        Reports show on /pulse for 48 hours as unverified. 3 flags from different people hide one automatically. Pulse AI writes bulletins every 6 hours.
       </p>
       {msg && <p style={{ margin: '0 0 12px', fontSize: '13px', fontWeight: 700, color: '#173a9a' }}>{msg}</p>}
       {items.length === 0 ? (

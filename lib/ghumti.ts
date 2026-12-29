@@ -1,12 +1,14 @@
-// GHUMTI -- "Ground-level Hill Updates from Many Travellers, Instantly".
-// Tagline: "Har ghumti ko khabar". Shared by /ghumti, /ghumti/report and the
+// Pulse (formerly Ghumti; the code keeps the GHUMTI_ names and the Worker
+// keeps its /ghumti API paths, which the Ghumti Android app still uses).
+// Originally: GHUMTI -- "Ground-level Hill Updates from Many Travellers, Instantly".
+// Tagline: "Har ghumti ko khabar". Shared by /pulse, /pulse/report and the
 // admin moderation list. Area and kind keys are also enforced by the Worker
 // (cloudflare/src/routes/ghumti.ts AREAS / KINDS) -- change them in both places.
 
 // NEXT_PUBLIC_GHUMTI_API lets local dev point at `wrangler dev` (http://localhost:8787).
 export const GHUMTI_API = process.env.NEXT_PUBLIC_GHUMTI_API || 'https://khabar-worker.limbunowan1234.workers.dev';
-export const GHUMTI_NAME = 'Ghumti';
-export const GHUMTI_AI_NAME = 'Ghumti AI';
+export const GHUMTI_NAME = 'Pulse';
+export const GHUMTI_AI_NAME = 'Pulse AI';
 export const GHUMTI_TAGLINE = 'Har ghumti ko khabar';
 export const GHUMTI_MEANING = 'Ground-level Hill Updates from Many Travellers, Instantly';
 
