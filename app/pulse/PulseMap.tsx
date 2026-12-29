@@ -58,7 +58,7 @@ export default function PulseMap({
   useEffect(() => {
     if (!box.current || map.current) return;
     const m = L.map(box.current, { zoomControl: false, scrollWheelZoom: live }).setView(center, zoom);
-    L.control.zoom({ position: live ? 'bottomright' : 'topleft' }).addTo(m);
+    L.control.zoom({ position: 'topleft' }).addTo(m);
     roadLayer.current = L.layerGroup().addTo(m);
     junctionLayer.current = L.layerGroup().addTo(m);
     reportLayer.current = L.layerGroup().addTo(m);
@@ -105,7 +105,7 @@ export default function PulseMap({
         const levels = [statuses.get(f.properties.from)?.level, statuses.get(f.properties.to)?.level].filter(Boolean) as NonNullable<JunctionStatus['level']>[];
         const worst = levels.sort((a, b) => trafficMeta(b).rank - trafficMeta(a).rank)[0];
         const line = f.geometry.coordinates.map(([lng, lat]) => [lat, lng] as [number, number]);
-        L.polyline(line, { color: '#ffffff', weight: 9, opacity: 0.9, interactive: false }).addTo(g);
+        L.polyline(line, { color: '#ffffff', weight: 8, opacity: 0.75, interactive: false }).addTo(g);
         L.polyline(line, worst
           ? { color: trafficMeta(worst).color, weight: 6, opacity: 0.95, interactive: false }
           : { color: NO_DATA, weight: 5, opacity: 0.7, dashArray: '2 9', lineCap: 'round', interactive: false }).addTo(g);
@@ -124,15 +124,16 @@ export default function PulseMap({
     for (const j of JUNCTIONS) {
       const st = statuses.get(j.key);
       const meta = st?.level ? trafficMeta(st.level) : null;
-      const dot = L.circleMarker([j.lat, j.lng], {
-        radius: meta ? 9 : 7, color: meta ? '#ffffff' : NO_DATA, weight: meta ? 3 : 2.5,
-        fillColor: meta ? meta.color : '#ffffff', fillOpacity: 1,
-      });
+      // A ring with a white centre, like the Darjeeling Pulse app.
+      const color = meta ? meta.color : NO_DATA;
+      const dot = L.circleMarker([j.lat, j.lng], { radius: 10, color: '#ffffff', weight: 2.5, fillColor: color, fillOpacity: 1 });
+
       const tip = document.createElement('span');
       tip.textContent = j.name + ': ' + (meta ? meta.label : 'no recent report');
       dot.bindTooltip(tip, { direction: 'top', offset: [0, -8] });
       dot.on('click', (e) => { L.DomEvent.stopPropagation(e); cb.current.onJunction?.(j.key); });
       dot.addTo(g);
+      L.circleMarker([j.lat, j.lng], { radius: 3.5, stroke: false, fillColor: '#ffffff', fillOpacity: 1, interactive: false }).addTo(g);
     }
   }, [statuses]);
 
