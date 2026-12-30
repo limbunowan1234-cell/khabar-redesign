@@ -27,6 +27,8 @@ const TASK_LABELS: Record<string, string> = {
 type DayRow = { user_id: string; day: string; opened_at: string | null; task_id: string | null; done_at: string | null; app_version: string | null; name: string | null; email: string | null };
 type Person = { user_id: string; name: string | null; email: string | null; done: number; first_day: string; last_done_at: string | null; prize_sent_at: string | null; prize_note: string | null };
 
+type AppError = { fingerprint: string; kind: string; message: string; stack: string | null; component_stack: string | null; screen: string | null; app_version: string | null; android: string | null; device: string | null; count: number; first_at: string; last_at: string };
+
 function dayList(today: string, n: number) {
   const out: string[] = [];
   const t = new Date(today + 'T00:00:00Z').getTime();
@@ -40,6 +42,7 @@ export default function AdminTestersPage() {
   const [rows, setRows] = useState<DayRow[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [total, setTotal] = useState(7);
+  const [errors, setErrors] = useState<AppError[]>([]);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -74,6 +77,7 @@ export default function AdminTestersPage() {
       setRows(d.documents || []);
       setPeople(d.people || []);
       setTotal(d.total || 7);
+      setErrors((await authed('/app-errors')).documents || []);
     } catch (e: any) {
       setMsg(e.message);
     }
@@ -237,6 +241,27 @@ export default function AdminTestersPage() {
               ) : null}
             </tbody>
           </table>
+        </div>
+
+        <h2 style={{ fontSize: 17, margin: '28px 0 6px' }}>⚠️ App errors</h2>
+        <p style={{ margin: '0 0 10px', fontSize: 12, color: '#6b7280' }}>
+          Sent by app 1.4.4 and later when something breaks. No names or accounts are included. Times are UTC.
+        </p>
+        {errors.length === 0 ? <p style={{ color: '#6b7280', fontSize: 14 }}>No errors reported.</p> : null}
+        <div style={{ display: 'grid', gap: 8 }}>
+          {errors.map((e) => (
+            <details key={e.fingerprint} style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 10, padding: '10px 14px' }}>
+              <summary style={{ cursor: 'pointer', overflowWrap: 'anywhere' }}>
+                <strong>{e.message}</strong>
+                <div style={{ fontSize: 12, color: '#6b7280' }}>
+                  {e.count}× · app {e.app_version} · {e.device || 'unknown phone'} · Android API {e.android} · screen {e.screen || 'unknown'} · last {e.last_at}
+                </div>
+              </summary>
+              <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 11, margin: '10px 0 0' }}>
+                {[e.kind, e.stack, e.component_stack].filter(Boolean).join('\n\n')}
+              </pre>
+            </details>
+          ))}
         </div>
       </main>
     </div>

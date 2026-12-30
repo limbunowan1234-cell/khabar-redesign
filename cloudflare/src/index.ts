@@ -31,6 +31,7 @@ import { deviceTokens } from './routes/deviceTokens';
 import { roads } from './routes/roads';
 import { reports } from './routes/reports';
 import { testerTasks } from './routes/testerTasks';
+import { appErrors, deleteOldAppErrors } from './routes/appErrors';
 import { reunion } from './routes/reunion';
 import { trackers, runTrackerAutoUpdate } from './routes/trackers';
 import { partnerNews } from './routes/partnerNews';
@@ -112,6 +113,7 @@ app.route('/device-tokens', deviceTokens);
 app.route('/roads', roads);
 app.route('/reports', reports);
 app.route('/tester-tasks', testerTasks);
+app.route('/app-errors', appErrors);
 app.route('/reunion', reunion);
 app.route('/trackers', trackers);
 app.route('/partner-news', partnerNews);
@@ -127,6 +129,7 @@ export default {
   // Appwrite-era approach both replaced.
   async scheduled(event: ScheduledEvent, env: Bindings, ctx: ExecutionContext) {
     if (event.cron === '0 */3 * * *') {
+      ctx.waitUntil(deleteOldAppErrors(env).catch((err) => console.error('app error cleanup failed', err)));
       // [news trackers] link new articles and AI-picked outside headlines
       // to each live tracker (runTrackerAutoUpdate in src/routes/trackers.ts).
       ctx.waitUntil(runTrackerAutoUpdate(env).catch((err) => console.error('tracker cron failed', err)));
