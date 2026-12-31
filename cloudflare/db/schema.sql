@@ -663,6 +663,19 @@ CREATE TABLE ghumti_bulletins (
 );
 CREATE INDEX ghumti_bulletins_area ON ghumti_bulletins (area, created_at);
 
+-- Anonymous daily counts of what Ghumti AI is asked about (area, topic and
+-- script, sorted by keyword rules in src/lib/chatTopics.ts). Holds no message
+-- text, IP address, install ID or account. Rows older than 180 days are deleted.
+CREATE TABLE ghumti_chat_topics (
+  day       TEXT NOT NULL,
+  area      TEXT NOT NULL,
+  topic     TEXT NOT NULL,
+  script    TEXT NOT NULL,
+  messages  INTEGER NOT NULL DEFAULT 0,
+  new_chats INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, area, topic, script)
+);
+
 -- ASHYLUM friend rooms for Traitor's Table (/play/ashylum?room=CODE).
 -- A host opens a room, friends join with just a nickname (no login), and
 -- empty seats are filled by bots when the host starts. The whole game lives
