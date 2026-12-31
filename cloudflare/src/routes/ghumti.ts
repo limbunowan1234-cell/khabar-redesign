@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { verifyUser, isAdmin } from '../lib/auth';
 import { sniffImage } from './cdn';
+import { countChatTopic } from '../lib/chatTopics';
 
 // GHUMTI -- "Ground-level Hill Updates from Many Travellers, Instantly".
 // Tagline: "Har ghumti ko khabar". Backend for the /ghumti map page.
@@ -15,6 +16,7 @@ import { sniffImage } from './cdn';
 //  GET   /ghumti/admin/reports        admin: everything, hidden included
 //  PATCH /ghumti/admin/reports/:id    admin: { hidden: true|false }
 //  POST  /ghumti/admin/run-bulletins  admin: run the 6-hourly AI job now
+//  GET   /ghumti/admin/chat-topics    admin: anonymous counts of what Ghumti AI is asked
 //
 // Reports go live at once but are always shown as unverified reader reports.
 // Nothing here ever writes to road_status (verified entries stay admin-only).
@@ -363,7 +365,9 @@ ${reports.map(reportLine).join('\n')}`;
 // ---------------------------------------------------------------- chat
 
 // A friendly, multi-turn conversation with Ghumti AI. The browser keeps the
-// conversation and sends the recent turns each time; nothing is stored here.
+// conversation and sends the recent turns each time. The chat text is never
+// stored: only an anonymous daily count of the area and topic of each message
+// (src/lib/chatTopics.ts).
 //
 // POST /ghumti/chat  { messages: [{ role: "user" | "assistant", content }] }
 // POST /ghumti/ask   { question }   (older one-shot form, still accepted)
@@ -415,6 +419,8 @@ async function chatHandler(c: any) {
        ) WHERE rn = 1 AND report_count > 0`
     ).all(),
   ]);
+  const userTurns = messages.filter((m) => m.role === 'user').length;
+  c.executionCtx.waitUntil(countChatTopic(c.env.DB, messages[messages.length - 1].content, userTurns === 1));
   if (c.env.GHUMTI_AI_MOCK === '1') {
     const last = messages[messages.length - 1].content;
     return c.json({ answer: `[Mock reply, local testing] Namaste! You said "${last.slice(0, 60)}". This is turn ${messages.filter((m) => m.role === 'user').length} of our chat; I have ${reports.length} reader report(s) and ${verified.length} verified entries.` });
@@ -470,6 +476,16 @@ ghumti.patch('/admin/reports/:id', async (c) => {
     .run();
   if (!body.hidden) await c.env.DB.prepare('DELETE FROM ghumti_flags WHERE report_id = ?').bind(c.req.param('id')).run();
   return c.json({ ok: true });
+});
+
+// Anonymous chat topic counts for the last `days` days (default 30, max 180).
+ghumti.get('/admin/chat-topics', async (c) => {
+  if (!isAdmin(await verifyUser(c.req.raw, c.env))) return c.json({ error: 'Unauthorized' }, 401);
+  const days = Math.min(180, Math.max(1, Number(c.req.query('days')) || 30));
+  const { results } = await c.env.DB
+    .prepare(`SELECT day, area, topic, script, messages, new_chats FROM ghumti_chat_topics WHERE day >= date('now', '-${days - 1} days') ORDER BY day DESC`)
+    .all();
+  return c.json({ days, rows: results || [] });
 });
 
 ghumti.post('/admin/run-bulletins', async (c) => {

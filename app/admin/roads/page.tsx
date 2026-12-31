@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { getWorkerAuthToken } from '@/lib/appwrite';
 import { ROAD_STATUSES, statusMeta, formatDay, daysSince, isStale, type RoadEntry } from '@/lib/roadStatus';
 import GhumtiModeration from './GhumtiModeration';
+import GhumtiChatTopics from './GhumtiChatTopics';
 
 const endpoint = 'https://api.khabardarjeeling.in';
 const ADMIN_EMAIL = 'nowanad@gmail.com';
@@ -234,6 +235,7 @@ export default function AdminRoadsPage() {
           </div>
         )}
 
+        <GhumtiChatTopics />
         <GhumtiModeration />
       </div>
     </div>
