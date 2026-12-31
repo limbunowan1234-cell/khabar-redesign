@@ -3,6 +3,7 @@ import AuthProvider from '@/components/AuthProvider';
 import ThirdPartyScripts from '@/components/ThirdPartyScripts';
 import { sameOriginApiScript } from '@/lib/sameOriginApi';
 import './tokens.css';
+import NewYearGreeting from '@/components/NewYearGreeting';
 import { Noto_Serif, Noto_Serif_Devanagari, Inter, Noto_Sans_Devanagari, Zilla_Slab, IBM_Plex_Mono } from 'next/font/google';
 
 const notoSerif = Noto_Serif({ subsets: ['latin'], variable: '--font-noto-serif', display: 'swap' });
@@ -78,6 +79,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body style={{ margin: 0, fontFamily: 'system-ui, -apple-system, sans-serif' }}>
         <ThirdPartyScripts />
         <AuthProvider>{children}</AuthProvider>
+        <NewYearGreeting />
       </body>
     </html>
   );
