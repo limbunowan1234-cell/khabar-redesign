@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { fcmConfigured, fcmProblem, subscribeToTopic, sendPush, type FcmEnv } from '../lib/fcm';
+import { verifyUser, isAdmin } from '../lib/auth';
 
-type Bindings = { DB: D1Database } & FcmEnv;
+type Bindings = { DB: D1Database; AUTH_JWT_SECRET: string } & FcmEnv;
 
 export const deviceTokens = new Hono<{ Bindings: Bindings }>();
 
@@ -97,3 +98,35 @@ export async function pushBreakingIfNew(env: Bindings, articleId: string): Promi
     await env.DB.prepare('DELETE FROM breaking_pushes WHERE article_id = ?').bind(a.id).run();
   }
 }
+
+// POST /device-tokens/admin/broadcast  { key, title, body, imageUrl? } -- admin
+// only. Sends one message (a festival greeting, say) to every phone on the
+// "breaking" topic. Each key can be sent only once: the claim is a row in
+// breaking_pushes under "broadcast:<key>", so a double click or a retry
+// never pings everyone twice. A failed send releases the claim.
+deviceTokens.post('/admin/broadcast', async (c) => {
+  if (!isAdmin(await verifyUser(c.req.raw, c.env))) return c.json({ error: 'Unauthorized' }, 401);
+  const b = await c.req.json().catch(() => null);
+  const key = typeof b?.key === 'string' ? b.key.trim().slice(0, 60) : '';
+  const title = typeof b?.title === 'string' ? b.title.trim().slice(0, 80) : '';
+  const text = typeof b?.body === 'string' ? b.body.trim().slice(0, 240) : '';
+  const imageUrl = typeof b?.imageUrl === 'string' && /^https:\/\//.test(b.imageUrl) ? b.imageUrl.slice(0, 500) : null;
+  if (!/^[\w-]{3,60}$/.test(key) || !title || !text) return c.json({ error: 'key, title and body are required' }, 400);
+  const problem = fcmProblem(c.env);
+  if (problem) return c.json({ error: problem }, 503);
+  const id = 'broadcast:' + key;
+  const claim = await c.env.DB.prepare('INSERT OR IGNORE INTO breaking_pushes (article_id) VALUES (?)').bind(id).run();
+  if (!claim.meta.changes) {
+    const row = await c.env.DB.prepare('SELECT sent_at FROM breaking_pushes WHERE article_id = ?').bind(id).first<{ sent_at: string }>();
+    return c.json({ error: 'Already sent at ' + (row?.sent_at || '?') + ' UTC. Each message can be sent only once.' }, 409);
+  }
+  try {
+    const name = await sendPush(c.env, { topic: BREAKING_TOPIC }, { title, body: text, imageUrl, data: {} });
+    await c.env.DB.prepare('UPDATE breaking_pushes SET message_id = ? WHERE article_id = ?').bind(name, id).run();
+    const n = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM device_tokens WHERE topic_ok = 1').first<{ n: number }>();
+    return c.json({ ok: true, name, devices: n?.n || 0 });
+  } catch (e) {
+    await c.env.DB.prepare('DELETE FROM breaking_pushes WHERE article_id = ?').bind(id).run();
+    return c.json({ error: String(e) }, 502);
+  }
+});
