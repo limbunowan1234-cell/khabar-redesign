@@ -1,10 +1,6 @@
 ﻿'use client';
 import { useState, useEffect } from 'react';
-import { getWorkerAuthToken } from '@/lib/appwrite';
-
-// Week 8 of the Cloudflare migration (see cloudflare/README.md): articles,
-// likes, and comments all read from the Worker now.
-const WORKER_URL = 'https://khabar-worker.limbunowan1234.workers.dev';
+import { getAuthorStats } from '@/components/AuthorBadge';
 
 const TIERS = [
   { name: '✍️ New Writer', min: 0, max: 50, color: '#888' },
@@ -19,30 +15,13 @@ export default function TierProgress({ userId }: { userId: string }) {
 
   useEffect(() => {
     let alive = true;
-    (async () => {
-      try {
-        const res = await fetch(WORKER_URL + '/articles?submitterId=' + encodeURIComponent(userId) + '&limit=1000');
-        if (!res.ok) throw new Error('articles');
-        const articlesData = await res.json();
-        const articleIds = (articlesData.documents || []).map((a: any) => a.$id);
-        if (articleIds.length === 0) { if (alive) { setScore(0); setLoading(false); } return; }
-
-        const token = await getWorkerAuthToken();
-        const likesRes = await fetch(WORKER_URL + '/likes?userId=' + encodeURIComponent(userId),
-          token ? { headers: { Authorization: 'Bearer ' + token } } : undefined);
-        const likesData = likesRes.ok ? await likesRes.json() : { documents: [] };
-        const userLikes = likesData.documents.filter((l: any) => articleIds.includes(l.articleId)).length;
-
-        const commentsRes = await fetch(WORKER_URL + '/comments?userId=' + encodeURIComponent(userId));
-        const commentsData = commentsRes.ok ? await commentsRes.json() : { documents: [] };
-        const userComments = commentsData.documents.filter((c: any) => articleIds.includes(c.articleId)).length;
-
-        const views = (articlesData.documents || []).reduce((sum: number, a: any) => sum + (a.views || 0), 0);
-        const totalScore = views + userLikes + userComments;
-        if (alive) setScore(totalScore);
-      } catch {}
-      if (alive) setLoading(false);
-    })();
+    // Same score as the author badge: views, plus the likes and comments
+    // this writer's stories have received.
+    getAuthorStats(userId).then(({ score }) => {
+      if (!alive) return;
+      setScore(score);
+      setLoading(false);
+    });
     return () => { alive = false; };
   }, [userId]);
 
