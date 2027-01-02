@@ -38,6 +38,7 @@ export default function SiteFooter({ isDarkMode }: { isDarkMode?: boolean }) {
               ))}
               <a href="/sports" style={linkStyle}>Local Sports</a>
               <a href="/service-desk" style={linkStyle}>Hills Service Desk</a>
+              <a href="/property" style={linkStyle}>Darjeeling Property</a>
             </div>
           </div>
           <div style={{ flex: '1 1 140px' }}>

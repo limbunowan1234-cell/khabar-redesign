@@ -70,6 +70,7 @@ export default function Masthead({ isMobile, isDarkMode, onToggleDark, searchQue
             <summary className={`${styles.utilityLink} ${styles.moreSummary}`}>More ▾</summary>
             <div className={styles.moreList}>
               <Link href="/stays" className={styles.moreItem}>Stays</Link>
+              <Link href="/property" className={styles.moreItem}>Darjeeling Property</Link>
               <Link href="/hills-in-frame" className={styles.moreItem}>Photos</Link>
               <Link href="/nepali-bhasa-diwas" className={styles.moreItem}>Bhasa Diwas</Link>
               <Link href="/apps" className={styles.moreItem}>Apps &amp; Games</Link>
