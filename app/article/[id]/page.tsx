@@ -1,5 +1,6 @@
 import { isThinArticle, NOINDEX } from '@/lib/indexing';
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import ArticleClient from './ArticleClient';
 import { fetchTracker } from '@/lib/trackers';
 import { stripMarkdown } from '@/lib/textPreview';
@@ -118,6 +119,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const decodedId = decodeURIComponent(id);
   const a = await getArticle(decodedId);
+  // One address per story. Opened by id, the same page was stored a second time (an ISR write on every
+  // deployment). Temporary, not permanent, because a slug can change. Nepali and other non-ASCII
+  // slugs are left alone: redirects to them broke before.
+  if (a?.slug && decodedId === a.$id && a.slug !== a.$id && /^[\w-]+$/.test(a.slug)) redirect('/article/' + a.slug);
   const [related, trackerData] = a ? await Promise.all([fetchRelated(a), fetchTracker('/for-article/' + encodeURIComponent(a.$id), 86400)]) : [[], null];
 
   const jsonLd = a ? {

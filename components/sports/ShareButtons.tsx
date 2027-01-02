@@ -23,7 +23,7 @@ export default function ShareButtons({ url, text, cardUrl, cardName }: { url: st
   return (
     <div className={s.share}>
       <a className={`${s.btn} ${s.btnWa}`} href={wa} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
-      {cardUrl && <a className={`${s.btn} ${s.btnNeon}`} href={cardUrl} download={cardName || 'khabar-sports.png'}>Download poster</a>}
+      {cardUrl && <a className={`${s.btn} ${s.btnNeon}`} href={cardUrl} rel="nofollow" download={cardName || 'khabar-sports.png'}>Download poster</a>}
       <a className={s.btn} href={fb} target="_blank" rel="noopener noreferrer">Facebook</a>
       <button type="button" className={s.btn} onClick={native}>{copied ? 'Link copied' : 'Share…'}</button>
     </div>
