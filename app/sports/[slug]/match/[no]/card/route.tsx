@@ -1,14 +1,14 @@
 import { ImageResponse } from 'next/og';
 import { matchCard } from '@/components/sports/cardImage';
 import { sportsFonts } from '@/components/sports/ogFonts';
-import { fetchMatch } from '@/lib/sports';
+import { fetchMatch, isMatchOn } from '@/lib/sports';
 
 // GET /sports/<slug>/match/<no>/card -> a 1080x1350 poster (Instagram
 // portrait size) to download and post. Same design as the link preview.
-export const revalidate = 900;
-export function generateStaticParams() {
-  return [];
-}
+//
+// Kept in Vercel's CDN cache, not in ISR: a poster is about 30 ISR write units, and every deployment
+// wrote all of them again. The match page links here with ?v=<last change>, so a new score is a new
+// address and the old picture is never shown.
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string; no: string }> }) {
   const { slug, no } = await params;
@@ -19,5 +19,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   headers.set('Content-Disposition', `inline; filename="${slug}-match-${d.match.matchNo}.png"`);
   // ImageResponse says "keep for a year", which would hand a reader yesterday's score.
   headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+  headers.set('Vercel-CDN-Cache-Control', isMatchOn(d.match) ? 'max-age=60' : 'max-age=86400');
   return new Response(img.body, { status: 200, headers });
 }

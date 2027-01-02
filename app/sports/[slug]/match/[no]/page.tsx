@@ -92,7 +92,7 @@ export default async function MatchPage({ params }: PageProps<'/sports/[slug]/ma
         </section>
 
         <ShareButtons url={url} text={shareText}
-          cardUrl={`/sports/${t.slug}/match/${m.matchNo}/card`} cardName={`${t.slug}-match-${m.matchNo}.png`} />
+          cardUrl={`/sports/${t.slug}/match/${m.matchNo}/card?v=${encodeURIComponent(m.updatedAt || '')}`} cardName={`${t.slug}-match-${m.matchNo}.png`} />
 
         {(potm || m.potmName) && (
           <div className={s.potm}>
