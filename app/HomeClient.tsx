@@ -848,6 +848,7 @@ export default function HomeClient({ initialArticles = [], initialIsMobile = fal
                 { href: '/calendar', label: 'Calendar (Panchang & Festivals)' },
                 { href: '/markets', label: 'Markets (Sensex, Gold, Silver)' },
                 { href: '/stays', label: 'Stays (Hotels)' },
+                { href: '/property', label: 'Darjeeling Property (Buildings for Sale)' },
                 { href: '/post', label: 'Create Post' },
                 { href: '/profile', label: 'My Profile' },
                 { href: '/bookmarks', label: 'Saved Articles' },
